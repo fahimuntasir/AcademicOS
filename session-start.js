@@ -1,6 +1,7 @@
 'use strict';
 // Select the loading screen before first paint, without trusting stored credentials.
 (() => {
+ try{if(localStorage.getItem('academicos.theme.v1')==='dark')document.documentElement.classList.add('theme-dark');}catch{}
  if(location.origin!=='https://academicos-101.pages.dev'||typeof navigator.locks?.request!=='function')return;
  try{
   const r=JSON.parse(localStorage.getItem('academicos.remember.v1')||'null');

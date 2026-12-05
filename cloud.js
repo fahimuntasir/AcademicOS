@@ -54,10 +54,10 @@ function row(k,r){return {user_id:session.user.id,collection:k,record_id:r.id,pa
 function download(o,name){const u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){$('#authMessage').textContent='No previous local records on this device.';return;}download(validate(JSON.parse(raw)),'academicos-local-backup.json');$('#authMessage').textContent='Backup exported. Import it from Settings after signing in.';}catch(e){$('#authMessage').textContent='Could not export: '+e.message;}};
 function lock(){
- session=null;rememberedId=null;expires=0;versions.clear();data=blank();editing=null;routineMode='week';routineDate=null;
+ session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsDegree='Postgraduate';analyticsMetric='gpa';
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#loginPassword').value='';
- document.body.classList.remove('dark');document.body.classList.add('signed-out');
+ applyTheme(data.theme);document.body.classList.add('signed-out');
 }
 async function load(){
  const next=blank();next.theme=data.theme;const map=new Map();const who=session.user.id;
@@ -93,7 +93,7 @@ $('#logout').onclick=async()=>{if(busy)return;busy=true;const id=rememberedId;le
 $('#syncNow').onclick=()=>run(load);
 $('#add').onclick=()=>{if(!busy&&session)openEditor(singular[page]?page:'courses');};
 $('#close').onclick=$('#cancel').onclick=()=>$('#editor').close();
-$('#theme').onclick=()=>{if(session){data.theme=data.theme==='dark'?'light':'dark';render();}};
+$('#theme').onclick=()=>{if(session)saveTheme(data.theme==='dark'?'light':'dark');};
 function checkRecord(k,r){const d=blank();d[k]=[r];return validate(d)[k][0];}
 async function write(k,r,id,v){
  if(id&&!v)throw Error('Record changed or was removed. Reopen it.');
@@ -151,6 +151,7 @@ $('#view').addEventListener('error',e=>{if(e.target.classList?.contains('univers
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
  if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
+ if(b.dataset.analyticsDegree||b.dataset.analyticsMetric){analyticsAction(b);return;}
  if(b.dataset.semesterAction){setSemesters($('#view'),b.dataset.semesterAction==='expand');return;}
  if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
  if(busy||importPending)return;
@@ -191,7 +192,7 @@ window.addEventListener('hashchange',()=>{if(session)render();});
 const auto=()=>{if(session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
 setInterval(auto,10000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
 
-window.addEventListener('storage',e=>{if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
+window.addEventListener('storage',e=>{if(e.key===THEME_KEY||e.key===null){data.theme=readTheme();applyTheme(data.theme);}if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
 async function restore(){
  if(!canRemember||busy)return;
  const r=saved();if(!r)return;
