@@ -7,3 +7,6 @@ Each record is saved independently. Open tabs refresh every 10 seconds while vis
 
 ## Deployment and limitations
 GitHub Pages main branch / root. No changes to the portfolio repo. The portfolio and AcademicOS share an origin; memory-only sessions mitigate storage leakage but do not provide full same-origin isolation. Use sample data only until hosted on a separate trusted origin and live authorization tests pass. The login page and source remain public. Backups are unencrypted. No official university connection, notifications, PWA or verified university GPA calculation. Test access from China and cross-device operations. Never commit actual academic records, passwords or service_role/secret keys. 
+
+## Responsive design requirement
+All future changes must support narrow phones (including 320 CSS px), Android and iPhone, tablets in both orientations, laptop/desktop screens, and large/ultrawide monitors. Preserve browser zoom, touch access, safe-area insets, and visible sign-out controls. Use flexible grids; allow horizontal scrolling inside data tables rather than across the entire page. Verify at 320, 375, 390, 430, 768, 1024, 1366, 1920 and 2560 CSS px and in portrait/landscape. Test actual browsers (including iOS Safari and Android Chrome) before claiming universal compatibility.
