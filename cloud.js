@@ -113,7 +113,7 @@ async function remove(k,id,v){
  const result=await api(filter(k,id,v),{method:'DELETE',headers:{Prefer:'return=representation'}});
  if(!Array.isArray(result)||result.length!==1)throw Error('Record changed on another device; sync and retry.');
 }
-const patchFields={degrees:['termStart','termWeeks'],awards:['year','honor','notes'],courses:['assessmentMethod','assessmentStatus','assessmentDate','assessmentStart','assessmentEnd','assessmentRoom']};
+const patchFields={degrees:['termStart','termWeeks','studentId'],awards:['year','honor','notes'],courses:['assessmentMethod','assessmentStatus','assessmentDate','assessmentStart','assessmentEnd','assessmentRoom']};
 function planRecordUpdates(file){
  if(!file||file.format!=='academicos-record-update-v1'||!Array.isArray(file.updates)||!file.updates.length||file.updates.length>100)throw Error('Invalid update file');
  const seen=new Set(),plans=[];
