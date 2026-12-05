@@ -188,6 +188,12 @@ $('#importFile').onchange=async e=>{
  }catch(err){fail(err);}
  finally{importPending=false;}
 };
+document.querySelector('#sidebar .brand').addEventListener('click',e=>{
+ if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||!session)return;
+ e.preventDefault();
+ if(location.pathname!=='/'||location.search||location.hash){history.pushState(null,'','/');}
+ render();window.scrollTo(0,0);
+});
 window.addEventListener('hashchange',()=>{if(session)render();});
 const auto=()=>{if(session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
 setInterval(auto,10000);
