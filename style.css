@@ -44,3 +44,6 @@ dialog{margin:auto;max-width:calc(100% - 24px);max-height:90vh;max-height:90dvh;
 #sidebar #logout:active:not(:disabled){background:#30466c}
 @media(max-width:760px){#sidebar .sidefoot{margin-top:10px;padding:10px 0 0;gap:10px;align-items:center}#sidebar .workspace-status{padding-inline:2px}#sidebar #logout{width:auto;min-height:44px;gap:8px;padding:10px 12px}}
 @media(max-width:340px){#sidebar .sidefoot{flex-wrap:wrap}#sidebar #logout{width:100%}}
+
+/* Linked academic assessments */
+.assessment-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;min-width:0;overflow-wrap:anywhere}.assessment-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.assessment-heading>div{min-width:0;flex:1 1 200px}.assessment-heading h3{margin-bottom:4px}.assessment-card>p{margin-top:5px}.assessment-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:12px}.assessment-done{color:var(--green);background:transparent;border:1px solid currentColor}@media(max-width:420px){.assessment-actions{justify-content:flex-start}.assessment-actions button{width:100%}}
