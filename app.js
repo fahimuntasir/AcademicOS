@@ -44,7 +44,7 @@ function coursesView(rows=data.courses){
 function metric(label,value){return '<div class="stat"><p>'+esc(label)+'</p><strong>'+esc(value)+'</strong></div>';}
 const num=(n,d=2)=>n===null||n===undefined?'—':Number(n).toFixed(d);
 function universityLogo(r){
- const u=String(r.university||'').trim().toLowerCase(),asset=u==='hubei university of technology'?'hbut.webp':u==='changchun university of science and technology'?'cust.webp':'';
+ const u=String(r.university||'').trim().toLowerCase(),asset=u==='hubei university of technology'?'assets/logos/hbut.png':u==='changchun university of science and technology'?'assets/logos/cust.png':'';
  return asset?'<img class="university-logo" src="'+asset+'" alt="" width="52" height="52" decoding="async">':'';
 }
 function metadataCard(k,r,omit=[]){return '<article class="assessment-card"><div class="assessment-heading"><div class="degree-heading">'+(k==='degrees'?universityLogo(r):'')+'<h3>'+esc(r.name)+'</h3></div><div>'+controls(k,r)+'</div></div><dl class="record-grid">'+schemas[k].filter(f=>f[0]!=='name'&&!omit.includes(f[0])&&r[f[0]]!=='').map(f=>'<div><dt>'+esc(f[1])+'</dt><dd>'+esc(r[f[0]])+'</dd></div>').join('')+'</dl></article>';}
