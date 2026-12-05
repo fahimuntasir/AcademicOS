@@ -52,7 +52,7 @@ function overviewIcon(name){
 function overviewLink(page,label){return '<a class="overview-link" href="#'+page+'">'+esc(label)+' '+overviewIcon('arrow')+'</a>';}
 function overviewPanel(title,body,page,label,cls=''){return '<section class="panel overview-panel '+cls+'"><div class="panelhead"><h2>'+esc(title)+'</h2>'+(page?overviewLink(page,label):'')+'</div>'+body+'</section>';}
 function overviewExams(clock){
- const linked=data.courses.filter(c=>isWritten(c)&&!finished(c)&&c.assessmentDate>=clock.d).map(c=>({name:c.name,date:c.assessmentDate,time:c.assessmentStart||'',end:c.assessmentEnd||'',room:c.assessmentRoom||'',linked:true}));
+ const linked=data.courses.filter(c=>isWritten(c)&&!finished(c)&&c.assessmentDate>=clock.d).map(c=>({name:c.name,date:c.assessmentDate,time:c.assessmentStart||'',end:c.assessmentEnd||'',room:c.assessmentRoom||'',linked:true,term:c.term,degree:c.degree}));
  const manual=data.calendar.filter(e=>e.type==='Exam'&&e.date>=clock.d&&!data.courses.some(c=>isWritten(c)&&c.assessmentDate===e.date&&c.name.trim().toLowerCase()===e.name.trim().toLowerCase())).map(e=>({name:e.name,date:e.date,time:e.time||'',end:'',room:''}));
  return [...linked,...manual].sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99'))).filter(e=>e.date!==clock.d||!e.end||e.end>clock.time);
 }
@@ -60,10 +60,17 @@ function overviewTasks(){
  const rows=[...data.tasks.filter(t=>t.status!=='Completed').map(t=>({name:t.name,date:t.date})),...data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)).map(c=>({name:c.assessmentTitle||c.name,date:c.assessmentDate})),...data.calendar.filter(e=>e.type==='Deadline').map(e=>({name:e.name,date:e.date}))];
  return rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date)===i).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
 }
+function overviewAcademicPeriod(d,b,term='',start='',level='Postgraduate'){
+ const knownTerm=term||'',sameCalendar=!!b&&(!start||start===b.start)&&level==='Postgraduate'&&(!knownTerm||!b.term||knownTerm===b.term);
+ const w=sameCalendar?teachingWeek({termStart:b.start},d):null;
+ const within=w!==null&&w>=1&&w<=b.weeks;
+ const label=knownTerm||(within?b.term:'');
+ return [label?'Semester '+label:'',within?(b.official?'Week ':'Teaching week ')+w:''].filter(Boolean).join(' · ');
+}
 function overviewIdentity(clock,degree,bounds){
- const p=data.profile[0],name=p?.name||'Your academic workspace',w=bounds?weekCaption(clock.d,bounds):'',term=degree?.currentTerm?'Semester '+degree.currentTerm+(degree.semesters?' of '+degree.semesters:''):'';
+ const p=data.profile[0],name=p?.name||'Your academic workspace',w=bounds?weekCaption(clock.d,bounds):'',term=degree?.currentTerm?'Semester '+degree.currentTerm+(degree.semesters?' of '+degree.semesters:''):'',currentWeek=w&&w!=='Outside semester'?(bounds.official?w:'Teaching '+w.toLowerCase()):'';
  const avatar=p?'<div class="profile-avatar overview-avatar" aria-hidden="true"><span>'+esc(profileInitials(p.name))+'</span><img class="profile-photo" src="assets/profile/fahim.jpg" alt="" width="76" height="76" decoding="async"></div>':'';
- return '<section class="overview-identity">'+avatar+'<div class="overview-person"><span class="overview-greeting">'+esc(clock.greeting)+'</span><h2>'+esc(name)+'</h2><p>'+esc([p?.chineseName,degree?.name||p?.title].filter(Boolean).join(' · '))+'</p><div class="overview-person-meta">'+(degree?.studentId?'<span>Student ID <strong>'+esc(degree.studentId)+'</strong></span>':'')+(term?'<span>'+esc(term)+'</span>':'')+'</div></div><div class="overview-university">'+(degree?universityLogo(degree):'')+'<div>'+(degree?'<strong>'+esc(degree.university)+'</strong>':'')+(degree?.status==='Ongoing'?'<span class="overview-active">● Current student</span>':'')+'</div></div></section>';
+ return '<section class="overview-identity">'+avatar+'<div class="overview-person"><span class="overview-greeting">'+esc(clock.greeting)+'</span><h2>'+esc(name)+'</h2><p>'+esc([p?.chineseName,degree?.name||p?.title].filter(Boolean).join(' · '))+'</p><div class="overview-person-meta">'+(degree?.studentId?'<span>Student ID <strong>'+esc(degree.studentId)+'</strong></span>':'')+(term||currentWeek?'<span class="overview-current-period">'+esc([term,currentWeek].filter(Boolean).join(' · '))+'</span>':'')+'</div></div><div class="overview-university">'+(degree?universityLogo(degree):'')+'<div>'+(degree?'<strong>'+esc(degree.university)+'</strong>':'')+(degree?.status==='Ongoing'?'<span class="overview-active">● Current student</span>':'')+'</div></div></section>';
 }
 function overviewResearch(r,degree){
  const direction=r?.direction||'',thesis=degree?.thesis||'',stage=r?.stage||'',supervisor=r?.supervisor||degree?.supervisor||'',target=r?.target||'';
@@ -115,18 +122,22 @@ function overviewRoutine(clock,b){
   const timing=isNext&&!ongoing&&!ended?overviewCountdown(d,r.start,clock):'';
   return '<div class="overview-session '+(isNext?'overview-session-next':'')+'"><div class="overview-time"><strong>'+esc(r.start||'—')+'</strong><small>'+esc(r.end||'')+'</small></div><div class="overview-session-info"><strong>'+esc(r.name)+'</strong>'+(r.room?'<small>'+esc(r.room)+'</small>':'')+'<span class="overview-session-state '+(ended?'session-ended':ongoing?'session-live':isNext?'session-next':'session-scheduled')+'">'+esc(status)+'</span></div>'+(timing?'<span class="overview-countdown">'+esc(timing)+'</span>':'')+'</div>';
  };
- const dateHeading=d=>dateLabel(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(weekCaption(d,b)&&weekCaption(d,b)!=='Outside semester'?' · '+weekCaption(d,b):'');
- let body=todayRows.length?'<div class="overview-subtitle">'+esc(dateHeading(clock.d))+'</div>'+todayRows.map(r=>row(r,clock.d)).join(''):'';
- if(nextDate&&nextDate!==clock.d){body+='<div class="overview-routine-next-date">'+(todayRows.length?'Next scheduled routine':'No classes today')+'<strong>'+esc(dateHeading(nextDate))+'</strong></div>'+nextRows.map(r=>row(r,nextDate)).join('');}
+ const dateHeading=(d,rows)=>{
+  const labels=[...new Set(rows.map(r=>overviewAcademicPeriod(d,b,'',r.termStart||'')))];
+  const period=labels.length===1?labels[0]:'';
+  return '<strong>'+esc(dateLabel(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</strong>'+(period?'<span class="overview-period-label">'+esc(period)+'</span>':'');
+ };
+ let body=todayRows.length?'<div class="overview-routine-next-date">'+dateHeading(clock.d,todayRows)+'</div>'+todayRows.map(r=>row(r,clock.d)).join(''):'';
+ if(nextDate&&nextDate!==clock.d){body+='<div class="overview-routine-next-date">'+(todayRows.length?'Next scheduled routine':'No classes today')+dateHeading(nextDate,nextRows)+'</div>'+nextRows.map(r=>row(r,nextDate)).join('');}
  return overviewPanel(todayRows.length?"Today's routine":'Next scheduled routine',body,'routine','Full routine','overview-routine-panel');
 }
-function overviewExamPanel(exams,clock){
+function overviewExamPanel(exams,clock,b){
  if(!exams.length)return '';
  const body=exams.slice(0,4).map(e=>{
   const live=e.date===clock.d&&e.time&&e.end&&e.time<=clock.time&&e.end>clock.time;
   const days=overviewDays(clock.d,e.date),timing=live?'In progress':days===0?'Today':days===1?'Tomorrow':days+' days remaining';
-  const detail=[e.time+(e.end?'–'+e.end:''),e.room].filter(Boolean).join(' · ');
-  return '<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc(dateLabel(e.date,{weekday:'long'}))+'</small>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><div class="overview-exam-status"><span class="overview-exam-state">'+(live?'In progress':'Scheduled')+'</span><small>'+esc(timing)+'</small></div></div>';
+  const detail=[e.time+(e.end?'–'+e.end:''),e.room].filter(Boolean).join(' · '),period=overviewAcademicPeriod(e.date,b,e.term||'','',e.degree||'Postgraduate');
+  return '<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc(dateLabel(e.date,{weekday:'long'}))+'</small>'+(period?'<small class="overview-period-label">'+esc(period)+'</small>':'')+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><div class="overview-exam-status"><span class="overview-exam-state">'+(live?'In progress':'Scheduled')+'</span><small>'+esc(timing)+'</small></div></div>';
  }).join('');
  return overviewPanel('Upcoming examinations',body,'calendar','All exams','overview-exam-panel');
 }
@@ -141,7 +152,7 @@ function overviewOtherSchedule(clock,exams){
 }
 function dashboard(now=new Date()){
  const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),bounds=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'),research=data.research.find(r=>r.direction&&r.progress<100)||data.research.find(r=>r.stage&&r.progress<100)||data.research.find(r=>r.progress<100)||data.research[0],exams=overviewExams(clock);
- const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock),other=overviewOtherSchedule(clock,exams),schedule=routine+examination+other;
+ const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock,bounds),other=overviewOtherSchedule(clock,exams),schedule=routine+examination+other;
  return '<div class="overview-page research-first"><div class="overview-date-line">'+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'<span>'+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+(coursework?'<div class="overview-column">'+coursework+'</div>':'')+(schedule?'<div class="overview-column">'+schedule+'</div>':'')+'</div>':'')+'</div>';
 }
 function table(k){const fs=schemas[k];let rows=[...data[k]];if(k==='calendar'||k==='tasks')rows.sort((a,b)=>a.date.localeCompare(b.date));return panel(pages.find(p=>p[0]===k)[2],rows.length?`<div class="tablewrap"><table><thead><tr>${fs.map(f=>`<th>${esc(f[1])}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(r[f[0]]===''?'—':r[f[0]])}${r[f[0]]!==''&&['score','progress'].includes(f[0])?'%':''}</td>`).join('')}<td>${controls(k,r)}</td></tr>`).join('')}</tbody></table></div>`:empty('No records yet. Use the Add button to create your first record.'));}
