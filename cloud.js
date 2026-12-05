@@ -148,5 +148,9 @@ async function restore(){
  catch(e){if([400,401,403].includes(e.status))try{await authLock(()=>forget(r.id));}catch{}lock();$('#authMessage').textContent='Could not restore sign-in. Please sign in again.';}
  finally{busy=false;$('#loginButton').disabled=false;}
 }
-if(!trusted){$('#loginForm').hidden=true;$('#loginNote').textContent='This address is retired for sign-in. Open the official AcademicOS site. Legacy local backup export remains available.';$('#officialSite').hidden=false;}
-else{if(!canRemember){$('#rememberMe').disabled=true;$('#rememberHint').textContent='Remember me is unavailable in this browser. You can still sign in normally.';}restore().catch(()=>{$('#authMessage').textContent='Could not restore sign-in.';});}
+if(!trusted){document.documentElement.classList.remove('restoring-session');$('#loginForm').hidden=true;$('#loginNote').textContent='This address is retired for sign-in. Open the official AcademicOS site. Legacy local backup export remains available.';$('#officialSite').hidden=false;}
+else{
+ document.documentElement.classList.add('restore-managed');
+ if(!canRemember){$('#rememberMe').disabled=true;$('#rememberHint').textContent='Remember me is unavailable in this browser. You can still sign in normally.';}
+ restore().catch(()=>{lock();$('#authMessage').textContent='Could not restore sign-in.';}).finally(()=>document.documentElement.classList.remove('restoring-session'));
+}
