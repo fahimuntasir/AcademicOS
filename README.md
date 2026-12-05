@@ -31,3 +31,6 @@ Import selection is accepted during background synchronization; once a file is s
 
 ## Undergraduate layout (v0.3.4)
 Semester tables use a consistent fixed column grid, academic-year labels from recorded course metadata, and collapsed-by-default summaries with Expand all/Collapse all. An explicit transcript comparison separates calculated from official totals. Unchanged sync responses no longer rebuild the DOM; changed data preserves open semester panels and their horizontal scroll positions. No schema, grading rules, authentication or personal records changed.
+
+## Postgraduate-first workspace (v0.3.5)
+Postgraduate comes before undergraduate in navigation, degree selection, profile education and analytics. The overview prioritizes postgraduate assessment completion rather than historical CGPA. Undergraduate result cards and semester calculations remain; the transcript comparison table and audit wording have been removed from the user interface. Recorded official totals are preserved in the data and degree editor; no migration or record modification. University-specific grading logic is unchanged. The duplicate postgraduate add-course button is also removed.
