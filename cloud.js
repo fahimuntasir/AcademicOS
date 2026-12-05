@@ -13,7 +13,7 @@ const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
 let importPending=false;
 const collections=Object.keys(schemas);
-const status=m=>{$('#notice').textContent=m+' · Private academic workspace';};
+const status=m=>{const el=$('#notice');el.textContent=m+' · Private academic workspace';el.classList.toggle('notice-synced',m.startsWith('Synced '));};
 const fail=e=>toast(e.message||'Cloud operation failed');
 async function request(path,opts={},token=null){
  if(!trusted)throw Error('Use the official AcademicOS address.');
@@ -57,7 +57,7 @@ function lock(){
  session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsMetric='gpa';
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#loginPassword').value='';
- applyTheme(data.theme);document.body.classList.add('signed-out');
+ applyTheme(data.theme);document.body.classList.add('signed-out');setDrawer(false);
 }
 async function load(){
  const next=blank();next.theme=data.theme;const map=new Map();const who=session.user.id;
@@ -188,18 +188,45 @@ $('#importFile').onchange=async e=>{
  }catch(err){fail(err);}
  finally{importPending=false;}
 };
-document.querySelector('#sidebar .brand').addEventListener('click',e=>{
- if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||!session)return;
- e.preventDefault();
- if(location.pathname!=='/'||location.search||location.hash){history.pushState(null,'','/');}
- render();window.scrollTo(0,0);
+const compactNav=window.matchMedia('(max-width: 960px)');
+function setDrawer(open,restoreFocus=false){
+ const show=!!open&&compactNav.matches&&!document.body.classList.contains('signed-out')&&!document.body.classList.contains('restoring-session');
+ document.body.classList.toggle('drawer-open',show);
+ $('#menuToggle').setAttribute('aria-expanded',String(show));
+ $('#menuToggle').setAttribute('aria-label',show?'Close navigation':'Open navigation');
+ $('#navBackdrop').hidden=!show;
+ $('#sidebar').inert=compactNav.matches&&!show;
+ $('main').inert=show;
+ $('#mobileBar').inert=show;
+ if(show){$('#menuClose').focus();}
+ else if(restoreFocus&&compactNav.matches&&!document.body.classList.contains('signed-out'))$('#menuToggle').focus();
+}
+$('#menuToggle').addEventListener('click',()=>setDrawer(true));
+$('#menuClose').addEventListener('click',()=>setDrawer(false,true));
+$('#navBackdrop').addEventListener('click',()=>setDrawer(false,true));
+$('#nav').addEventListener('click',e=>{
+ if(e.target.closest('a')&&compactNav.matches&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){setDrawer(false);$('#heading').setAttribute('tabindex','-1');$('#heading').focus({preventScroll:true});}
 });
-window.addEventListener('hashchange',()=>{if(session)render();});
-const auto=()=>{if(session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
-setInterval(auto,10000);
-// Refresh the time-sensitive overview without fetching or storing private records.
-setInterval(()=>{if(session&&!document.hidden&&page==='dashboard'&&!busy&&!$('#editor').open&&!$('#view').contains(document.activeElement)){const root=$('#view');if(root.querySelector('.overview-page'))root.innerHTML=dashboard();}},60000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
-
+document.addEventListener('keydown',e=>{
+ if(!document.body.classList.contains('drawer-open'))return;
+ if(e.key==='Escape'){e.preventDefault();setDrawer(false,true);}
+ if(e.key==='Tab'){
+  const items=[...$('#sidebar').querySelectorAll('a[href],button:not([disabled])')].filter(el=>el.getClientRects().length);
+  if(!items.length)return;
+  const first=items[0],last=items[items.length-1],current=document.activeElement;
+  if(e.shiftKey&&(current===first||!$('#sidebar').contains(current))){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&(current===last||!$('#sidebar').contains(current))){e.preventDefault();first.focus();}
+ }
+});
+compactNav.addEventListener('change',()=>setDrawer(false));
+setDrawer(false);
+document.querySelectorAll('.home-link').forEach(link=>link.addEventListener('click',e=>{
+ if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||!session)return;
+ e.preventDefault();setDrawer(false);
+ if(location.pathname!=='/'||location.search||location.hash)history.pushState(null,'','/');
+ render();window.scrollTo(0,0);
+}));
+window.addEventListener('hashchange',()=>{if(session){setDrawer(false);render();}});
 window.addEventListener('storage',e=>{if(e.key===THEME_KEY||e.key===null){data.theme=readTheme();applyTheme(data.theme);}if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
 async function restore(){
  if(!canRemember||busy)return;
