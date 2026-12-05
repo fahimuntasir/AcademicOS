@@ -190,7 +190,9 @@ $('#importFile').onchange=async e=>{
 };
 window.addEventListener('hashchange',()=>{if(session)render();});
 const auto=()=>{if(session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
-setInterval(auto,10000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
+setInterval(auto,10000);
+// Refresh the time-sensitive overview without fetching or storing private records.
+setInterval(()=>{if(session&&!document.hidden&&page==='dashboard'&&!busy&&!$('#editor').open&&!$('#view').contains(document.activeElement)){const root=$('#view');if(root.querySelector('.overview-page'))root.innerHTML=dashboard();}},60000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
 
 window.addEventListener('storage',e=>{if(e.key===THEME_KEY||e.key===null){data.theme=readTheme();applyTheme(data.theme);}if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
 async function restore(){
