@@ -291,7 +291,7 @@ function profileDegreeCard(r){
  const details=[['Student ID',r.studentId],['Faculty / school',r.faculty],['Admission',profileDate(r.admission)],[active?'Expected graduation':'Graduation',profileDate(r.graduation)],['Supervisor',r.supervisor]];
  if(active&&r.currentTerm)details.push(['Current semester',r.currentTerm+(r.semesters?' / '+r.semesters:'')]);
  if(!active&&r.officialGpa!=='')details.push(['CGPA / 5',num(r.officialGpa)]);
- if(!active&&r.officialCredits!=='')details.push(['Completed credits',r.officialCredits]);
+ if(pg||!active&&r.officialCredits!=='')details.push(['Completed credits',r.officialCredits]);
  return '<article class="panel profile-degree '+(active?'profile-current':'')+'"><div class="profile-degree-head">'+universityLogo(r)+'<div class="profile-degree-name"><span class="profile-kicker">'+esc(r.level)+'</span><h3>'+esc(r.name)+'</h3><p>'+esc(r.university)+'</p><p class="muted">'+esc(r.major||'')+'</p></div><span class="profile-status '+(active?'active-study':'graduated-study')+'">'+esc(active?'Current study':r.status)+'</span></div><dl class="profile-fields">'+details.map(([k,v])=>profileField(k,v)).join('')+'</dl><div class="profile-degree-footer"><a class="profile-link" href="#'+(pg?'postgraduate':'undergraduate')+'">View academic records →</a><div class="actions">'+controls('degrees',r)+'</div></div></article>';
 }
 function profileView(){
