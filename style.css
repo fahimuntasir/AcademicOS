@@ -195,3 +195,74 @@ html{background:var(--bg);color:var(--ink)}
 }
 @media(max-width:340px){.mobile-brand small{letter-spacing:.6px}.header-actions{width:100%}.research-first .overview-identity{grid-template-columns:42px minmax(0,1fr);gap:9px;padding:12px}.research-first .overview-avatar{width:42px;height:42px}.overview-person-meta{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#sidebar{transition:none}}
+
+/* Responsive visual system */
+.workspace-icon{display:block;flex:0 0 auto}
+#sidebar .nav-icon{display:grid;place-items:center;color:#a4b4ce}
+#sidebar a.active .nav-icon{color:#fff}
+#sidebar .nav-group a.active{background:#29416a;box-shadow:inset 3px 0 #91adff}
+.header-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.header-actions button[hidden]{display:none}
+.header-actions .workspace-icon{width:17px;height:17px}
+#notice.notice-synced{display:flex;align-items:center;gap:7px;background:transparent;border:0;padding:0;margin:0 0 14px;font-size:12px}
+#notice.notice-synced::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--green);flex:0 0 7px}
+.research-first .overview-identity{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(115deg,#172f58,#28529c)}
+.research-first .overview-identity::after{content:'';position:absolute;z-index:-1;width:300px;height:300px;right:-120px;top:-185px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff05;pointer-events:none}
+.overview-identity.no-avatar .overview-person{grid-column:1/-1}
+.overview-current-period{font-variant-numeric:tabular-nums}
+.research-first .overview-university strong{overflow-wrap:anywhere}
+.overview-research-primary .panelhead h2{letter-spacing:-.35px}
+.overview-course-metrics>div{background:var(--bg)}
+.overview-panel,.profile-degree,.semester-panel{border-radius:14px}
+@media(min-width:1201px){.research-first .overview-university{border-left:1px solid #ffffff25;padding-left:18px}.research-first .overview-person{flex-basis:220px}}
+@media(max-width:960px){.mobile-bar{box-shadow:0 3px 14px #07152b20}.mobile-brand{font-size:17px}.mobile-brand .brandmark{width:34px;height:34px}.mobile-brand small{font-size:8px;letter-spacing:.9px}#notice.notice-synced{font-size:11px;margin-bottom:11px}}
+@media(min-width:651px) and (max-width:760px){.overview-secondary.two-panels{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){
+ main{padding:14px max(14px,env(safe-area-inset-right)) 22px max(14px,env(safe-area-inset-left))}
+ header{flex-wrap:wrap;gap:8px;margin-bottom:9px}header .eyebrow{display:none}header h1{font-size:25px;letter-spacing:-.7px}
+ .header-actions{width:auto;max-width:100%;gap:7px}
+ .header-actions #theme,.header-actions #syncNow{width:44px;height:44px;min-height:44px;padding:0;border-radius:11px}
+ .header-actions #theme .action-label,.header-actions #syncNow .action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .header-actions #add{min-height:44px;padding:9px 11px}
+ .overview-secondary.two-panels{grid-template-columns:minmax(0,1fr)}
+ .research-first .overview-identity{padding:16px;grid-template-columns:48px minmax(0,1fr);gap:12px}
+ .research-first .overview-avatar{width:48px;height:48px}
+ .research-first .overview-person h2{font-size:clamp(16px,4.6vw,21px)}
+ .overview-person-meta{line-height:1.5}
+ .research-first .overview-university{width:100%;max-width:none;border-top:1px solid #ffffff26;padding-top:11px}
+ .research-first .overview-university .university-logo{width:36px;height:36px}
+ .research-first .overview-university strong{font-size:12px}
+ .overview-active{margin-top:3px}
+ .overview-research-primary{padding:16px}
+ .overview-research-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+ .overview-course-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .overview-course-metrics>div:only-child{grid-column:1/-1}
+ .overview-routine-panel .overview-session,.overview-exam-panel .overview-exam{align-items:start}
+ .overview-exam-status{margin-top:-4px}
+ .semester-body{padding:0 12px 12px}
+ .tablewrap .semester-table{display:block;min-width:0;width:100%;table-layout:auto}
+ .semester-table colgroup{display:none}
+ .semester-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .semester-table tbody{display:grid;gap:0}
+ .semester-table tbody tr{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1fr) minmax(0,1.4fr);gap:10px 8px;padding:14px 0;border-bottom:1px solid var(--line)}
+ .semester-table tbody tr:last-child{border-bottom:0;padding-bottom:0}
+ .tablewrap .semester-table td{display:block;min-width:0;max-width:100%;padding:0;border:0;text-align:left!important;white-space:normal;overflow-wrap:anywhere;font-size:13px}
+ .semester-table td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;font-weight:600;line-height:1.4;margin-bottom:5px}
+ .semester-table .mobile-course-title,.semester-table .mobile-course-actions{grid-column:1/-1}
+ .semester-table .mobile-course-title .degree-course-name{font-size:14px;line-height:1.45}
+ .semester-table .mobile-course-actions .actions{justify-content:flex-end;gap:6px}
+ .semester-table .mobile-course-actions button{min-height:44px;margin:0}
+ .semester-panel summary{grid-template-columns:minmax(0,1fr) 18px}
+ .semester-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .semester-metrics>span{padding:7px 9px;border-radius:7px;background:var(--bg)}
+ .semester-toolbar .actions{width:auto}
+ .semester-toolbar .actions button{min-height:44px}
+ .profile-degree-head{gap:10px}
+ .profile-fields dd{font-size:13px}
+ .profile-hero{padding:16px}
+ .stats{gap:9px}
+ .stat strong{font-size:clamp(19px,5.5vw,26px)}
+ .stat p{font-size:12px}
+}
+@media(max-width:350px){.header-actions{width:auto}.research-first .overview-identity{padding:13px;grid-template-columns:40px minmax(0,1fr);gap:9px}.research-first .overview-avatar{width:40px;height:40px}.overview-course-metrics>div{padding:9px 6px}.semester-table tbody tr{gap:10px 6px}}
+@media(pointer:coarse){.header-actions button{min-height:44px}}

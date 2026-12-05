@@ -13,7 +13,7 @@ const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
 let importPending=false;
 const collections=Object.keys(schemas);
-const status=m=>{const el=$('#notice');el.textContent=m+' · Private academic workspace';el.classList.toggle('notice-synced',m.startsWith('Synced '));};
+const status=m=>{const el=$('#notice');el.textContent=m;el.classList.toggle('notice-synced',m.startsWith('Synced '));};
 const fail=e=>toast(e.message||'Cloud operation failed');
 async function request(path,opts={},token=null){
  if(!trusted)throw Error('Use the official AcademicOS address.');
