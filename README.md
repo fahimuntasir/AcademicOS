@@ -1,15 +1,9 @@
-# AcademicOS v0.1 — local preview
+# AcademicOS v0.2 — cloud preview
 
-A dependency-free responsive student workspace. Includes courses and credit-weighted scores, weekly timetable, dated schedule, assignments, research milestones, dark/light mode, JSON backup and restore. Starts empty; load fictional records in Settings.
+Same dashboard and academic modules as v0.1, now with Supabase email/password authentication and cloud records. No third-party JavaScript dependencies. Requires the existing academic_records table and per-user RLS policies. Disable public signups and anonymous sign-ins; create and confirm the owner account in Supabase. The URL and publishable key in supabase-config.js are frontend configuration, not privileged credentials.
 
-## Test locally
-Extract all files into one folder and open `index.html` in a browser. Alternatively serve the folder with `python -m http.server 8080` and open http://localhost:8080. No Node.js or database needed. Local browser storage may behave differently for file:// URLs.
+## Synchronization
+Each record is saved independently. Open tabs refresh every 10 seconds while visible (and on focus), with manual Sync available. A record edit or delete checks its last loaded updated_at value to avoid overwriting a concurrent change. Network errors are shown; no offline writes. Theme is per-session. Login expires on reload/closing the page by design: access/refresh tokens and cloud records are held in memory, not localStorage. Existing local records are never automatically uploaded or erased. Export previous local records on each device before signing in, then merge backups via Settings. Identical IDs are kept as-is; duplicate logical courses with different IDs may need manual cleanup. Bulk operations may partially complete if connectivity fails; retry or reconcile after syncing.
 
-## Publish the preview
-1. Create a **new** repository `AcademicOS` in your GitHub account. For GitHub Free Pages hosting, use a public repository containing source code only. Do not change your existing portfolio repository.
-2. Upload `index.html`, `style.css`, `app.js`, `README.md`, and `.nojekyll` into the repository root; commit to `main`.
-3. Open Settings > Pages > Build and deployment > Deploy from a branch > main > / (root) > Save.
-4. Visit the URL displayed by GitHub Pages after deployment.
-
-## Privacy limitations
-This is a functional **preview**, not a secure personal-record system. No login, cloud sync, official university connection, notifications or PWA/offline installation yet. Use fictional data only, particularly on GitHub Pages: the main portfolio and project pages share a browser origin, so JavaScript on either can access the same browser storage. The unique storage key prevents accidental collisions, not access. JSON backups are unencrypted. Do not commit real records, private documents, tokens or passwords. A future secure release should use an isolated origin, real authentication and server-enforced per-user database authorization (e.g. Supabase RLS). Verify connectivity from China first. GPA is not calculated until the university's grading rules are known.
+## Deployment and limitations
+GitHub Pages main branch / root. No changes to the portfolio repo. The portfolio and AcademicOS share an origin; memory-only sessions mitigate storage leakage but do not provide full same-origin isolation. Use sample data only until hosted on a separate trusted origin and live authorization tests pass. The login page and source remain public. Backups are unencrypted. No official university connection, notifications, PWA or verified university GPA calculation. Test access from China and cross-device operations. Never commit actual academic records, passwords or service_role/secret keys. 
