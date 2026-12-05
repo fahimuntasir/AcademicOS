@@ -91,7 +91,8 @@ async function merge(d){
 }
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||busy||!session)return;
- const {edit,delete:del,id,action}=b.dataset;
+ const {edit,delete:del,id,action,new:newKind}=b.dataset;
+ if(newKind&&collections.includes(newKind))openEditor(newKind);
  if(edit)openEditor(edit,id);
  if(del&&confirm('Delete this record from all devices?'))run(async()=>{await remove(del,id,versions.get(del+'|'+id));toast('Deleted from cloud');await load();});
  if(action==='export')download(data,'academicos-cloud-backup.json');
