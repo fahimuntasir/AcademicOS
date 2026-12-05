@@ -54,7 +54,7 @@ function row(k,r){return {user_id:session.user.id,collection:k,record_id:r.id,pa
 function download(o,name){const u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){$('#authMessage').textContent='No previous local records on this device.';return;}download(validate(JSON.parse(raw)),'academicos-local-backup.json');$('#authMessage').textContent='Backup exported. Import it from Settings after signing in.';}catch(e){$('#authMessage').textContent='Could not export: '+e.message;}};
 function lock(){
- session=null;rememberedId=null;expires=0;versions.clear();data=blank();editing=null;
+ session=null;rememberedId=null;expires=0;versions.clear();data=blank();editing=null;routineMode='week';routineDate=null;
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#loginPassword').value='';
  document.body.classList.remove('dark');document.body.classList.add('signed-out');
@@ -69,7 +69,7 @@ async function load(){
   if(rows.length<500)break;if(offset>=25000)throw Error('Workspace exceeds preview capacity');
  }
  if(session?.user.id!==who)return;
- const validated=validate(next),changed=JSON.stringify(validated)!==JSON.stringify(data);
+ const validated=validate(next),changed=JSON.stringify(validated)!==JSON.stringify(data)||lastRenderDate!==today();
  data=validated;versions=map;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+new Date().toLocaleTimeString());
 }
 async function run(fn,{quiet=false}={}){
@@ -113,6 +113,32 @@ async function remove(k,id,v){
  const result=await api(filter(k,id,v),{method:'DELETE',headers:{Prefer:'return=representation'}});
  if(!Array.isArray(result)||result.length!==1)throw Error('Record changed on another device; sync and retry.');
 }
+const patchFields={degrees:['termStart','termWeeks'],awards:['year','honor','notes']};
+function planRecordUpdates(file){
+ if(!file||file.format!=='academicos-record-update-v1'||!Array.isArray(file.updates)||!file.updates.length||file.updates.length>100)throw Error('Invalid update file');
+ const seen=new Set(),plans=[];
+ for(const p of file.updates){
+  if(!p||!Object.hasOwn(patchFields,p.collection)||typeof p.id!=='string'||!p.id||!p.set||!p.expected||typeof p.set!=='object'||typeof p.expected!=='object'||Array.isArray(p.set)||Array.isArray(p.expected))throw Error('Invalid record update');
+  const k=p.collection,id=p.id,key=k+'|'+id;
+  if(seen.has(key))throw Error('Duplicate record update');seen.add(key);
+  const fields=Object.keys(p.set);
+  if(!fields.length||fields.some(f=>!patchFields[k].includes(f)||!Object.hasOwn(p.expected,f)))throw Error('Unsupported update field');
+  const old=data[k].find(r=>r.id===id);
+  if(!old)throw Error('Record not found: '+id+'. Use your original account or edit the record manually.');
+  const next={...old};
+  for(const f of fields){if(old[f]!==p.expected[f]&&old[f]!==p.set[f])throw Error('Existing value changed for '+old.name+' ('+f+'). Edit manually to avoid overwriting.');next[f]=p.set[f];}
+  const validated=checkRecord(k,next);
+  if(fields.some(f=>validated[f]!==old[f]))plans.push({k,id,record:validated,version:versions.get(key),fields,name:old.name});
+ }
+ return plans;
+}
+async function applyRecordUpdates(file){
+ const plans=planRecordUpdates(file);let count=0;
+ try{for(const p of plans){await write(p.k,p.record,p.id,p.version);count++;}}
+ catch(e){await load();throw Error('Updated '+count+' records before stopping: '+e.message+'; retry the same update file.');}
+ await load();toast('Updated '+count+' existing records.');
+}
+
 async function merge(d){
  const rows=collections.flatMap(k=>d[k].map(r=>row(k,r)));
  for(let i=0;i<rows.length;i+=100)await api('on_conflict=user_id,collection,record_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows.slice(i,i+100))});
@@ -123,6 +149,7 @@ async function merge(d){
 }
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
+ if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
  if(b.dataset.semesterAction){setSemesters($('#view'),b.dataset.semesterAction==='expand');return;}
  if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
  if(busy||importPending)return;
@@ -137,6 +164,7 @@ $('#view').addEventListener('click',e=>{
   run(async()=>{let count=0;try{for(const [k,id,v] of targets){await remove(k,id,v);count++;}}catch(e){await load();throw Error('Deleted '+count+' records before stopping: '+e.message);}await load();toast('Cloud records cleared');});
  }
 });
+$('#view').addEventListener('change',e=>{if(session&&e.target.id==='routineDatePicker'&&validDate(e.target.value)){routineDate=e.target.value;render();}});
 $('#importFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  if(!session){toast('Sign in before importing.');return;}
@@ -144,13 +172,15 @@ $('#importFile').onchange=async e=>{
  const who=session.user.id;importPending=true;
  try{
   if(f.size>5000000)throw Error('Backup is too large');
-  const next=validate(JSON.parse(await f.text()));
-  const count=collections.reduce((n,k)=>n+next[k].length,0);
-  if(!count)throw Error('This backup contains no records.');
+  const input=JSON.parse(await f.text()),isUpdate=input?.format==='academicos-record-update-v1';
+  const next=isUpdate?null:validate(input);
+  const count=isUpdate?0:collections.reduce((n,k)=>n+next[k].length,0);
+  if(!isUpdate&&!count)throw Error('This backup contains no records.');
   const until=Date.now()+45000;
   while(busy&&session?.user.id===who&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,150));
   if(!session||session.user.id!==who)throw Error('Account changed. Sign in and select the file again.');
   if(busy)throw Error('Cloud sync is still busy. Try importing again.');
+  if(isUpdate){const plans=planRecordUpdates(input);if(!plans.length){toast('All updates are already applied.');return;}if(confirm('Update '+plans.length+' existing records? Only the listed calendar and scholarship fields will change:\n'+plans.map(p=>p.name+' — '+p.fields.join(', ')).join('\n')))await run(()=>applyRecordUpdates(input));return;}
   if(!confirm('Import '+count+' academic records into this account? Existing record IDs will not be overwritten.'))return;
   await run(async()=>{status('Importing '+count+' academic records…');await merge(next);});
  }catch(err){fail(err);}
