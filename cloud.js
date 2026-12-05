@@ -69,7 +69,8 @@ async function load(){
   if(rows.length<500)break;if(offset>=25000)throw Error('Workspace exceeds preview capacity');
  }
  if(session?.user.id!==who)return;
- data=validate(next);versions=map;render();status('Synced '+new Date().toLocaleTimeString());
+ const validated=validate(next),changed=JSON.stringify(validated)!==JSON.stringify(data);
+ data=validated;versions=map;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+new Date().toLocaleTimeString());
 }
 async function run(fn,{quiet=false}={}){
  if(busy||!session)return;busy=true;$('#syncNow').disabled=true;$('#logout').disabled=true;
@@ -122,6 +123,7 @@ async function merge(d){
 }
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
+ if(b.dataset.semesterAction){setSemesters($('#view'),b.dataset.semesterAction==='expand');return;}
  if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
  if(busy||importPending)return;
  const {edit,delete:del,id,action,new:newKind}=b.dataset;

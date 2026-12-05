@@ -28,3 +28,6 @@ Remembered sessions show a loading screen before the first paint while Supabase 
 
 ## Import reliability (v0.3.3)
 Import selection is accepted during background synchronization; once a file is selected, automatic sync is paused, and the import waits for an active operation to finish rather than silently dropping the file. A count is shown before confirmation, the authenticated user is rechecked, and imported IDs are verified after reloading from Supabase. Existing IDs are preserved. Errors are reported; re-importing the same file is safe with respect to existing IDs. No personal records are included in source.
+
+## Undergraduate layout (v0.3.4)
+Semester tables use a consistent fixed column grid, academic-year labels from recorded course metadata, and collapsed-by-default summaries with Expand all/Collapse all. An explicit transcript comparison separates calculated from official totals. Unchanged sync responses no longer rebuild the DOM; changed data preserves open semester panels and their horizontal scroll positions. No schema, grading rules, authentication or personal records changed.
