@@ -25,3 +25,6 @@ Production is https://academicos-101.pages.dev. New login and REST requests are 
 
 ## Startup polish (v0.3.2)
 Remembered sessions show a loading screen before the first paint while Supabase verifies the refresh token and records load. Missing or expired remembered sessions show sign-in directly; failed restore returns to sign-in. If the application script fails to initialize, the loading screen falls back to sign-in. Authentication and RLS are unchanged.
+
+## Import reliability (v0.3.3)
+Import selection is accepted during background synchronization; once a file is selected, automatic sync is paused, and the import waits for an active operation to finish rather than silently dropping the file. A count is shown before confirmation, the authenticated user is rechecked, and imported IDs are verified after reloading from Supabase. Existing IDs are preserved. Errors are reported; re-importing the same file is safe with respect to existing IDs. No personal records are included in source.

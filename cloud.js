@@ -11,6 +11,7 @@ function persist(r){localStorage.setItem(REMEMBER_KEY,JSON.stringify(r));}
 function forget(id){if(canRemember&&(!id||saved()?.id===id))localStorage.removeItem(REMEMBER_KEY);}
 const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
+let importPending=false;
 const collections=Object.keys(schemas);
 const status=m=>{$('#notice').textContent=m+' · Private academic workspace';};
 const fail=e=>toast(e.message||'Cloud operation failed');
@@ -114,16 +115,20 @@ async function remove(k,id,v){
 async function merge(d){
  const rows=collections.flatMap(k=>d[k].map(r=>row(k,r)));
  for(let i=0;i<rows.length;i+=100)await api('on_conflict=user_id,collection,record_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows.slice(i,i+100))});
- await load();toast('Backup merged; existing record IDs kept');
+ await load();
+ const missing=rows.filter(r=>!data[r.collection].some(x=>x.id===r.record_id));
+ if(missing.length)throw Error('Import incomplete: '+missing.length+' of '+rows.length+' records missing. Retry the same file.');
+ toast('Import verified: '+rows.length+' records present (existing IDs preserved).');
 }
 $('#view').addEventListener('click',e=>{
- const b=e.target.closest('button');if(!b||busy||!session)return;
+ const b=e.target.closest('button');if(!b||!session)return;
+ if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
+ if(busy||importPending)return;
  const {edit,delete:del,id,action,new:newKind}=b.dataset;
  if(newKind&&collections.includes(newKind))openEditor(newKind);
  if(edit)openEditor(edit,id);
  if(del&&confirm('Delete this record from all devices?'))run(async()=>{await remove(del,id,versions.get(del+'|'+id));toast('Deleted from cloud');await load();});
  if(action==='export')download(data,'academicos-cloud-backup.json');
- if(action==='import')$('#importFile').click();
  if(action==='demo'&&confirm('Add fictional sample records to your existing cloud workspace?'))run(()=>merge(demo()));
  if(action==='clear'&&confirm('Delete every currently loaded record from your cloud workspace? Export a backup first.')){
   const targets=collections.flatMap(k=>data[k].map(r=>[k,r.id,versions.get(k+'|'+r.id)]));
@@ -131,11 +136,26 @@ $('#view').addEventListener('click',e=>{
  }
 });
 $('#importFile').onchange=async e=>{
- const f=e.target.files[0];e.target.value='';if(!f||!session||busy)return;
- try{if(f.size>5000000)throw Error('Backup is too large');const next=validate(JSON.parse(await f.text()));if(confirm('Merge these records into your cloud workspace? Existing IDs will not be overwritten.'))run(()=>merge(next));}catch(err){fail(err);}
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(!session){toast('Sign in before importing.');return;}
+ if(importPending){toast('An import is already in progress.');return;}
+ const who=session.user.id;importPending=true;
+ try{
+  if(f.size>5000000)throw Error('Backup is too large');
+  const next=validate(JSON.parse(await f.text()));
+  const count=collections.reduce((n,k)=>n+next[k].length,0);
+  if(!count)throw Error('This backup contains no records.');
+  const until=Date.now()+45000;
+  while(busy&&session?.user.id===who&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,150));
+  if(!session||session.user.id!==who)throw Error('Account changed. Sign in and select the file again.');
+  if(busy)throw Error('Cloud sync is still busy. Try importing again.');
+  if(!confirm('Import '+count+' academic records into this account? Existing record IDs will not be overwritten.'))return;
+  await run(async()=>{status('Importing '+count+' academic records…');await merge(next);});
+ }catch(err){fail(err);}
+ finally{importPending=false;}
 };
 window.addEventListener('hashchange',()=>{if(session)render();});
-const auto=()=>{if(session&&!busy&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
+const auto=()=>{if(session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
 setInterval(auto,10000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
 
 window.addEventListener('storage',e=>{if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
