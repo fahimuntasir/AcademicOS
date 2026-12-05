@@ -105,22 +105,44 @@ function overviewAgenda(clock,exams){
  const unique=rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date&&(s.time||'')===(r.time||''))===i);
  return unique.sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
 }
-function overviewSchedule(clock,exams){
- const rows=overviewAgenda(clock,exams);if(!rows.length)return '';
- const labels={class:'Class',exam:'Final exam',assignment:'Assignment deadline',research:'Research milestone',deadline:'Deadline',meeting:'Meeting',event:'Event'};
- const body=rows.slice(0,6).map(r=>{
- const overdue=r.date<clock.d,ongoing=r.date===clock.d&&r.time&&r.time<=clock.time&&r.end>clock.time;
- const timing=r.kind==='class'?(ongoing?'In progress':overviewCountdown(r.date,r.time,clock)):r.date===clock.d?'Today':overdue?'Overdue':overviewDays(clock.d,r.date)+' days';
- const detail=[r.time+(r.end?'–'+r.end:''),r.room||''].filter(Boolean).join(' · ');
- const link=r.source||(r.kind==='class'?'routine':'calendar');
- return '<a class="overview-agenda-row" href="#'+link+'"><div class="overview-date '+(r.kind==='exam'||overdue?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short'}).toUpperCase())+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><span class="overview-agenda-timing'+(overdue?' overdue':'')+'">'+esc(timing)+'</span></a>';
+function overviewRoutine(clock,b){
+ const todayRows=classesOn(clock.d).filter(r=>!r.exam),nextRows=overviewUpcomingClasses(clock),next=nextRows[0],nextDate=next?.date;
+ if(!todayRows.length&&!nextRows.length)return '';
+ const row=(r,d)=>{
+  const ended=d===clock.d&&r.end&&r.end<=clock.time,ongoing=d===clock.d&&r.start&&r.start<=clock.time&&r.end>clock.time;
+  const isNext=!!next&&r.id===next.id&&d===nextDate;
+  const status=ended?'Ended':ongoing?'In progress':isNext?'Next class':'Scheduled';
+  const timing=isNext&&!ongoing&&!ended?overviewCountdown(d,r.start,clock):'';
+  return '<div class="overview-session '+(isNext?'overview-session-next':'')+'"><div class="overview-time"><strong>'+esc(r.start||'—')+'</strong><small>'+esc(r.end||'')+'</small></div><div class="overview-session-info"><strong>'+esc(r.name)+'</strong>'+(r.room?'<small>'+esc(r.room)+'</small>':'')+'<span class="overview-session-state '+(ended?'session-ended':ongoing?'session-live':isNext?'session-next':'session-scheduled')+'">'+esc(status)+'</span></div>'+(timing?'<span class="overview-countdown">'+esc(timing)+'</span>':'')+'</div>';
+ };
+ const dateHeading=d=>dateLabel(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(weekCaption(d,b)&&weekCaption(d,b)!=='Outside semester'?' · '+weekCaption(d,b):'');
+ let body=todayRows.length?'<div class="overview-subtitle">'+esc(dateHeading(clock.d))+'</div>'+todayRows.map(r=>row(r,clock.d)).join(''):'';
+ if(nextDate&&nextDate!==clock.d){body+='<div class="overview-routine-next-date">'+(todayRows.length?'Next scheduled routine':'No classes today')+'<strong>'+esc(dateHeading(nextDate))+'</strong></div>'+nextRows.map(r=>row(r,nextDate)).join('');}
+ return overviewPanel(todayRows.length?"Today's routine":'Next scheduled routine',body,'routine','Full routine','overview-routine-panel');
+}
+function overviewExamPanel(exams,clock){
+ if(!exams.length)return '';
+ const body=exams.slice(0,4).map(e=>{
+  const live=e.date===clock.d&&e.time&&e.end&&e.time<=clock.time&&e.end>clock.time;
+  const days=overviewDays(clock.d,e.date),timing=live?'In progress':days===0?'Today':days===1?'Tomorrow':days+' days remaining';
+  const detail=[e.time+(e.end?'–'+e.end:''),e.room].filter(Boolean).join(' · ');
+  return '<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc(dateLabel(e.date,{weekday:'long'}))+'</small>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><div class="overview-exam-status"><span class="overview-exam-state">'+(live?'In progress':'Scheduled')+'</span><small>'+esc(timing)+'</small></div></div>';
  }).join('');
- return overviewPanel('Upcoming schedule',body,'','','overview-agenda');
+ return overviewPanel('Upcoming examinations',body,'calendar','All exams','overview-exam-panel');
+}
+function overviewOtherSchedule(clock,exams){
+ const rows=overviewAgenda(clock,exams).filter(r=>r.kind!=='exam'&&(r.kind!=='class'||r.source==='calendar'));if(!rows.length)return '';
+ const labels={class:'Class',assignment:'Assignment deadline',research:'Research milestone',deadline:'Deadline',meeting:'Meeting',event:'Event'};
+ const body=rows.slice(0,5).map(r=>{
+ const days=overviewDays(clock.d,r.date),timing=days<0?'Overdue':days===0?'Today':days===1?'Tomorrow':days+' days';
+ return '<a class="overview-agenda-row" href="#'+(r.source||'calendar')+'"><div class="overview-date '+(days<0?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div><span class="overview-agenda-timing'+(days<0?' overdue':'')+'">'+esc(timing)+'</span></a>';
+ }).join('');
+ return overviewPanel('Other deadlines & events',body,'','','overview-agenda');
 }
 function dashboard(now=new Date()){
  const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),bounds=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'),research=data.research.find(r=>r.direction&&r.progress<100)||data.research.find(r=>r.stage&&r.progress<100)||data.research.find(r=>r.progress<100)||data.research[0],exams=overviewExams(clock);
- const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),schedule=overviewSchedule(clock,exams);
- return '<div class="overview-page research-first"><div class="overview-date-line">'+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'<span>'+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+coursework+schedule+'</div>':'')+'</div>';
+ const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock),other=overviewOtherSchedule(clock,exams),schedule=routine+examination+other;
+ return '<div class="overview-page research-first"><div class="overview-date-line">'+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'<span>'+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+(coursework?'<div class="overview-column">'+coursework+'</div>':'')+(schedule?'<div class="overview-column">'+schedule+'</div>':'')+'</div>':'')+'</div>';
 }
 function table(k){const fs=schemas[k];let rows=[...data[k]];if(k==='calendar'||k==='tasks')rows.sort((a,b)=>a.date.localeCompare(b.date));return panel(pages.find(p=>p[0]===k)[2],rows.length?`<div class="tablewrap"><table><thead><tr>${fs.map(f=>`<th>${esc(f[1])}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(r[f[0]]===''?'—':r[f[0]])}${r[f[0]]!==''&&['score','progress'].includes(f[0])?'%':''}</td>`).join('')}<td>${controls(k,r)}</td></tr>`).join('')}</tbody></table></div>`:empty('No records yet. Use the Add button to create your first record.'));}
 
