@@ -99,3 +99,6 @@ html{background:var(--bg);color:var(--ink)}
 
 /* Academic period context */
 .overview-current-period{font-weight:650;color:#e1ebff}.overview-routine-next-date .overview-period-label,.overview-exam-info .overview-period-label{display:block;font-size:11px;font-weight:650;color:var(--accent);margin-top:4px;line-height:1.5}.overview-routine-next-date strong{font-size:13px}.overview-exam-info .overview-period-label{overflow-wrap:anywhere}
+
+/* Integrated degree performance */
+.degree-assessment-chart{display:grid;grid-template-columns:minmax(110px,176px) minmax(0,1fr);gap:25px;align-items:center;max-width:720px;margin:0 auto}.degree-assessment-chart .analytics-ring{width:100%;margin:0 auto}.degree-assessment-chart .analytics-status-list{min-width:0}@media(max-width:520px){.degree-assessment-chart{grid-template-columns:minmax(0,1fr);gap:15px}.degree-assessment-chart .analytics-ring{max-width:145px}}

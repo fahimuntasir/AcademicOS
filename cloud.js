@@ -54,7 +54,7 @@ function row(k,r){return {user_id:session.user.id,collection:k,record_id:r.id,pa
 function download(o,name){const u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){$('#authMessage').textContent='No previous local records on this device.';return;}download(validate(JSON.parse(raw)),'academicos-local-backup.json');$('#authMessage').textContent='Backup exported. Import it from Settings after signing in.';}catch(e){$('#authMessage').textContent='Could not export: '+e.message;}};
 function lock(){
- session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsDegree='Postgraduate';analyticsMetric='gpa';
+ session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsMetric='gpa';
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#loginPassword').value='';
  applyTheme(data.theme);document.body.classList.add('signed-out');
@@ -151,7 +151,7 @@ $('#view').addEventListener('error',e=>{if(e.target.classList?.contains('univers
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
  if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
- if(b.dataset.analyticsDegree||b.dataset.analyticsMetric){analyticsAction(b);return;}
+ if(b.dataset.analyticsMetric){analyticsAction(b);return;}
  if(b.dataset.semesterAction){setSemesters($('#view'),b.dataset.semesterAction==='expand');return;}
  if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
  if(busy||importPending)return;
