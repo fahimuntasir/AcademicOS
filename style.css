@@ -50,3 +50,5 @@ dialog{margin:auto;max-width:calc(100% - 24px);max-height:90vh;max-height:90dvh;
 
 /* Academic record views */
 .record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;margin:12px 0 0}.record-grid dt{font-size:11px;color:var(--muted);margin-bottom:4px}.record-grid dd{margin:0;overflow-wrap:anywhere;font-size:14px}.assessment-heading>div:last-child{flex:0 1 auto}.stat strong{overflow-wrap:anywhere} @media(min-width:651px){#sidebar nav{min-height:0;overflow-y:auto;flex:1 1 auto;align-content:start}#sidebar .sidefoot{flex-shrink:0}#sidebar .brand{margin-bottom:22px}} 
+
+.remember-row{display:flex;align-items:center;gap:9px;margin:15px 0 5px;cursor:pointer}.remember-row input{width:18px;min-height:18px;height:18px;accent-color:#315ddc;flex-shrink:0}.auth-card #rememberHint{font-size:12px}.auth-card #loginForm[hidden],#officialSite[hidden]{display:none!important}#officialSite{display:inline-block;margin-top:12px;color:var(--accent)}.auth-card .brandmark{color:white}

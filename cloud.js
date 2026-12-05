@@ -1,10 +1,21 @@
 'use strict';
-// Credentials and cloud records live in memory only; no third-party scripts.
+// Access tokens and academic records stay in memory. Optional refresh-token storage
+// is restricted to the exact isolated production origin, and coordinated by Web Locks.
+const PRODUCTION='https://academicos-101.pages.dev';
+const trusted=location.origin===PRODUCTION;
+const REMEMBER_KEY='academicos.remember.v1', LOCK_NAME='academicos.auth.v1', REMEMBER_MS=30*86400000;
+let rememberedId=null;
+const canRemember=trusted&&typeof navigator.locks?.request==='function'&&(()=>{try{const k=REMEMBER_KEY+'.probe';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch{return false;}})();
+function saved(){if(!canRemember)return null;try{const r=JSON.parse(localStorage.getItem(REMEMBER_KEY)||'null');return r&&typeof r.id==='string'&&typeof r.refreshToken==='string'&&typeof r.userId==='string'&&Number.isFinite(r.until)?r:null;}catch{return null;}}
+function persist(r){localStorage.setItem(REMEMBER_KEY,JSON.stringify(r));}
+function forget(id){if(canRemember&&(!id||saved()?.id===id))localStorage.removeItem(REMEMBER_KEY);}
+const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
 const collections=Object.keys(schemas);
-const status=m=>{$('#notice').textContent=m+' · Cloud preview: use sample data until a separate origin is configured.';};
+const status=m=>{$('#notice').textContent=m+' · Private academic workspace';};
 const fail=e=>toast(e.message||'Cloud operation failed');
 async function request(path,opts={},token=null){
+ if(!trusted)throw Error('Use the official AcademicOS address.');
  const headers={apikey:CLOUD.key,Accept:'application/json',...opts.headers};
  if(token)headers.Authorization='Bearer '+token;
  if(opts.body)headers['Content-Type']='application/json';
@@ -14,13 +25,26 @@ async function request(path,opts={},token=null){
  return body;
 }
 function setSession(s){if(!s?.access_token||!s?.refresh_token||!s?.user?.id)throw Error('Invalid sign-in response');session=s;expires=Date.now()+Number(s.expires_in||3600)*1000;}
+async function refreshSaved(id){
+ return authLock(async()=>{
+  const record=saved();
+  if(!record||record.id!==id||record.until<=Date.now()){if(record?.id===id)forget(id);throw Object.assign(Error('Remembered sign-in expired or was removed. Sign in again.'),{status:401});}
+  const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:record.refreshToken})});
+  if(saved()?.id!==id||rememberedId!==id)throw Object.assign(Error('Session changed.'),{status:401});
+  if(next?.user?.id!==record.userId)throw Object.assign(Error('Session owner changed.'),{status:401});
+  setSession(next);
+  persist({...record,refreshToken:next.refresh_token});
+  return session.access_token;
+ });
+}
 async function token(){
  if(!session)throw Error('Please sign in');
+ if(rememberedId){const r=saved();if(r?.id!==rememberedId||r.until<=Date.now())throw Object.assign(Error('Remembered sign-in expired or was removed.'),{status:401});}
  if(Date.now()<expires-60000)return session.access_token;
- if(!refreshPromise){const old=session;refreshPromise=(async()=>{
+ if(!refreshPromise){const old=session,id=rememberedId;refreshPromise=(id?refreshSaved(id):(async()=>{
   const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:old.refresh_token})});
   if(session!==old)throw Error('Session changed');setSession(next);return session.access_token;
- })().finally(()=>refreshPromise=null);}
+ })()).finally(()=>refreshPromise=null);}
  return refreshPromise;
 }
 async function api(query='',opts={}){return request('/rest/v1/academic_records?'+query,opts,await token());}
@@ -29,7 +53,7 @@ function row(k,r){return {user_id:session.user.id,collection:k,record_id:r.id,pa
 function download(o,name){const u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){$('#authMessage').textContent='No previous local records on this device.';return;}download(validate(JSON.parse(raw)),'academicos-local-backup.json');$('#authMessage').textContent='Backup exported. Import it from Settings after signing in.';}catch(e){$('#authMessage').textContent='Could not export: '+e.message;}};
 function lock(){
- session=null;expires=0;versions.clear();data=blank();editing=null;
+ session=null;rememberedId=null;expires=0;versions.clear();data=blank();editing=null;
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#loginPassword').value='';
  document.body.classList.remove('dark');document.body.classList.add('signed-out');
@@ -49,18 +73,21 @@ async function load(){
 async function run(fn,{quiet=false}={}){
  if(busy||!session)return;busy=true;$('#syncNow').disabled=true;$('#logout').disabled=true;
  try{await fn();}
- catch(e){if(e.status===401||e.status===403){lock();$('#authMessage').textContent='Session or database access denied. Sign in again or verify permissions.';}else{status('Sync unavailable — retry when connected');if(!quiet)fail(e);}}
+ catch(e){if(e.status===401||e.status===403){const id=rememberedId;if(id)try{await authLock(()=>forget(id));}catch{}lock();$('#authMessage').textContent='Session or database access denied. Sign in again or verify permissions.';}else{status('Sync unavailable — retry when connected');if(!quiet)fail(e);}}
  finally{busy=false;$('#syncNow').disabled=false;$('#logout').disabled=false;}
 }
 $('#loginForm').onsubmit=async e=>{
- e.preventDefault();if(busy)return;busy=true;$('#loginButton').disabled=true;$('#authMessage').textContent='Signing in…';
+ e.preventDefault();if(busy||!trusted)return;busy=true;$('#loginButton').disabled=true;$('#authMessage').textContent='Signing in…';
  try{
   const s=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('#loginEmail').value.trim(),password:$('#loginPassword').value})});
-  $('#loginPassword').value='';setSession(s);await load();document.body.classList.remove('signed-out');$('#authMessage').textContent='';
- }catch(e){lock();$('#authMessage').textContent=e.message||'Sign-in failed';}
+  $('#loginPassword').value='';setSession(s);
+  const want=canRemember&&$('#rememberMe').checked;
+  if(canRemember)await authLock(()=>{forget();if(want){const id=crypto.randomUUID();persist({id,userId:s.user.id,refreshToken:s.refresh_token,until:Date.now()+REMEMBER_MS});rememberedId=id;}});
+  await load();document.body.classList.remove('signed-out');$('#authMessage').textContent='';
+ }catch(e){const id=rememberedId;if(id)try{await authLock(()=>forget(id));}catch{}lock();$('#authMessage').textContent=e.message||'Sign-in failed';}
  finally{busy=false;$('#loginButton').disabled=false;}
 };
-$('#logout').onclick=async()=>{if(busy)return;busy=true;try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST'},await token());}catch{}finally{lock();busy=false;$('#authMessage').textContent='Signed out.';}};
+$('#logout').onclick=async()=>{if(busy)return;busy=true;const id=rememberedId;let revoked=true;try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST'},await token());}catch{revoked=false;}finally{if(id)try{await authLock(()=>forget(id));}catch{revoked=false;}lock();busy=false;$('#authMessage').textContent=revoked?'Signed out.':'Signed out locally. Server logout could not be confirmed.';}};
 $('#syncNow').onclick=()=>run(load);
 $('#add').onclick=()=>{if(!busy&&session)openEditor(singular[page]?page:'courses');};
 $('#close').onclick=$('#cancel').onclick=()=>$('#editor').close();
@@ -110,3 +137,16 @@ $('#importFile').onchange=async e=>{
 window.addEventListener('hashchange',()=>{if(session)render();});
 const auto=()=>{if(session&&!busy&&!document.hidden&&!$('#editor').open)run(load,{quiet:true});};
 setInterval(auto,10000);window.addEventListener('focus',auto);document.addEventListener('visibilitychange',auto);
+
+window.addEventListener('storage',e=>{if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
+async function restore(){
+ if(!canRemember||busy)return;
+ const r=saved();if(!r)return;
+ if(r.until<=Date.now()){await authLock(()=>forget(r.id));return;}
+ busy=true;rememberedId=r.id;$('#loginButton').disabled=true;$('#authMessage').textContent='Restoring remembered sign-in…';
+ try{await refreshSaved(r.id);await load();if(rememberedId!==r.id||!session)throw Error('Session changed.');document.body.classList.remove('signed-out');$('#authMessage').textContent='';}
+ catch(e){if([400,401,403].includes(e.status))try{await authLock(()=>forget(r.id));}catch{}lock();$('#authMessage').textContent='Could not restore sign-in. Please sign in again.';}
+ finally{busy=false;$('#loginButton').disabled=false;}
+}
+if(!trusted){$('#loginForm').hidden=true;$('#loginNote').textContent='This address is retired for sign-in. Open the official AcademicOS site. Legacy local backup export remains available.';$('#officialSite').hidden=false;}
+else{if(!canRemember){$('#rememberMe').disabled=true;$('#rememberHint').textContent='Remember me is unavailable in this browser. You can still sign in normally.';}restore().catch(()=>{$('#authMessage').textContent='Could not restore sign-in.';});}
