@@ -113,7 +113,7 @@ async function remove(k,id,v){
  const result=await api(filter(k,id,v),{method:'DELETE',headers:{Prefer:'return=representation'}});
  if(!Array.isArray(result)||result.length!==1)throw Error('Record changed on another device; sync and retry.');
 }
-const patchFields={degrees:['termStart','termWeeks'],awards:['year','honor','notes']};
+const patchFields={degrees:['termStart','termWeeks'],awards:['year','honor','notes'],courses:['assessmentMethod','assessmentStatus','assessmentDate','assessmentStart','assessmentEnd','assessmentRoom']};
 function planRecordUpdates(file){
  if(!file||file.format!=='academicos-record-update-v1'||!Array.isArray(file.updates)||!file.updates.length||file.updates.length>100)throw Error('Invalid update file');
  const seen=new Set(),plans=[];
@@ -147,6 +147,7 @@ async function merge(d){
  if(missing.length)throw Error('Import incomplete: '+missing.length+' of '+rows.length+' records missing. Retry the same file.');
  toast('Import verified: '+rows.length+' records present (existing IDs preserved).');
 }
+$('#view').addEventListener('error',e=>{if(e.target.classList?.contains('university-logo'))e.target.hidden=true;},true);
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
  if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
@@ -180,7 +181,7 @@ $('#importFile').onchange=async e=>{
   while(busy&&session?.user.id===who&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,150));
   if(!session||session.user.id!==who)throw Error('Account changed. Sign in and select the file again.');
   if(busy)throw Error('Cloud sync is still busy. Try importing again.');
-  if(isUpdate){const plans=planRecordUpdates(input);if(!plans.length){toast('All updates are already applied.');return;}if(confirm('Update '+plans.length+' existing records? Only the listed calendar and scholarship fields will change:\n'+plans.map(p=>p.name+' — '+p.fields.join(', ')).join('\n')))await run(()=>applyRecordUpdates(input));return;}
+  if(isUpdate){const plans=planRecordUpdates(input);if(!plans.length){toast('All updates are already applied.');return;}if(confirm('Update '+plans.length+' existing records? Only the listed academic record fields will change:\n'+plans.map(p=>p.name+' — '+p.fields.join(', ')).join('\n')))await run(()=>applyRecordUpdates(input));return;}
   if(!confirm('Import '+count+' academic records into this account? Existing record IDs will not be overwritten.'))return;
   await run(async()=>{status('Importing '+count+' academic records…');await merge(next);});
  }catch(err){fail(err);}
