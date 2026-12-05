@@ -105,7 +105,7 @@ $('#entry').onsubmit=e=>{
  e.preventDefault();if(!editing||busy||!session)return;
  const {k,id,version}=editing;let r={id:id||uid()};
  for(const [key,,type] of schemas[k]){let a=$('#f-'+key).value.trim();r[key]=type==='number'&&a!==''?Number(a):a;}
- try{r=checkRecord(k,r);}catch(err){fail(err);return;}
+ try{if(k==='courses'&&!degrees.includes(r.degree))throw Error('Select Postgraduate or Undergraduate.');r=checkRecord(k,r);}catch(err){fail(err);return;}
  run(async()=>{await write(k,r,id,version);$('#editor').close();toast('Saved to cloud');await load();});
 };
 async function remove(k,id,v){
