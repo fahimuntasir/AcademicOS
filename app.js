@@ -61,51 +61,66 @@ function overviewTasks(){
  return rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date)===i).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
 }
 function overviewIdentity(clock,degree,bounds){
- const p=data.profile[0],name=p?.name||'Your academic workspace',w=bounds?weekCaption(clock.d,bounds):'',term=degree?.currentTerm?'Semester '+degree.currentTerm:'';
+ const p=data.profile[0],name=p?.name||'Your academic workspace',w=bounds?weekCaption(clock.d,bounds):'',term=degree?.currentTerm?'Semester '+degree.currentTerm+(degree.semesters?' of '+degree.semesters:''):'';
  const avatar=p?'<div class="profile-avatar overview-avatar" aria-hidden="true"><span>'+esc(profileInitials(p.name))+'</span><img class="profile-photo" src="assets/profile/fahim.jpg" alt="" width="76" height="76" decoding="async"></div>':'';
- return '<section class="overview-identity">'+avatar+'<div class="overview-person"><span class="overview-greeting">'+esc(clock.greeting)+'</span><h2>'+esc(name)+'</h2><p>'+esc([p?.chineseName,degree?.name||p?.title].filter(Boolean).join(' · '))+'</p><div class="overview-person-meta">'+(degree?.studentId?'<span>Student ID <strong>'+esc(degree.studentId)+'</strong></span>':'')+(term?'<span>'+esc(term)+'</span>':'')+(w&&w!=='Outside semester'?'<span>'+esc(w)+'</span>':'')+'</div></div><div class="overview-university">'+(degree?universityLogo(degree):'')+'<div>'+(degree?'<strong>'+esc(degree.university)+'</strong>':'')+(degree?.status==='Ongoing'?'<span class="overview-active">● Current student</span>':'')+overviewLink('profile','My profile')+'</div></div></section>';
-}
-function overviewSemester(clock,b){
- if(!b)return '';
- const end=datePlus(b.start,b.weeks*7-1),week=teachingWeek({termStart:b.start},clock.d),elapsed=Math.max(0,Math.min(b.weeks*7,overviewDays(b.start,clock.d))),pct=elapsed/(b.weeks*7)*100,remaining=Math.max(0,overviewDays(clock.d,end));
- const label=b.official?'Semester progress':'Teaching schedule progress',value=week<1?'Not started':week>b.weeks?'Completed':'Week '+week+' / '+b.weeks;
- return '<section class="overview-semester panel"><div><span class="muted">'+esc(label)+'</span><strong>'+esc(value)+'</strong></div><div class="overview-semester-bar"><div class="bar" role="progressbar" aria-label="'+esc(label)+'" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><small class="muted">'+esc(dateLabel(b.start)+' – '+dateLabel(end))+'</small></div><div class="overview-semester-end"><strong>'+esc(clock.d>end?'Completed':clock.d<b.start?'Starts in '+overviewDays(clock.d,b.start)+' days':remaining+' days remaining')+'</strong><span class="muted">'+(b.official?'Semester ends':'Teaching span ends')+' '+esc(dateLabel(end))+'</span></div></section>';
-}
-function overviewRoutine(clock,b){
- const todayRows=classesOn(clock.d),futureToday=todayRows.filter(r=>(!r.exam||!r.finished)&&r.end>clock.time),nextDate=futureToday.length?clock.d:nextRoutineDate(clock.d);
- const nextRows=nextDate?(nextDate===clock.d?futureToday:classesOn(nextDate).filter(r=>!r.exam||!r.finished)):[],next=nextRows[0];
- const row=(r,d,highlight)=>{const inProgress=d===clock.d&&r.start&&r.start<=clock.time&&r.end>clock.time&&!r.finished;const state=r.finished?'Finished':inProgress?'In progress':d===clock.d&&r.end&&r.end<=clock.time?'Ended':highlight?'Next session':'';return '<div class="overview-session '+(highlight?'overview-session-next':'')+'"><div class="overview-time"><strong>'+esc(r.start||'—')+'</strong><small>'+esc(r.end||'')+'</small></div><div class="overview-session-info"><strong>'+esc(r.name)+'</strong><small>'+esc([r.exam?'Final exam':'',r.room].filter(Boolean).join(' · '))+'</small>'+(state?'<span class="overview-session-state">'+esc(state)+'</span>':'')+'</div>'+(highlight?'<span class="overview-countdown">'+esc(inProgress?'In progress':overviewCountdown(d,r.start,clock))+'</span>':'')+'</div>';};
- let body=todayRows.length?'<div class="overview-subtitle">Today · '+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'short'}))+'</div>'+todayRows.map(r=>row(r,clock.d,nextDate===clock.d&&r===next)).join(''):'';
- if(nextDate&&nextDate!==clock.d){body+='<div class="overview-subtitle">'+(todayRows.length?'Next scheduled routine':'No classes today · Next routine')+'</div><p class="muted overview-next-date">'+esc(dateLabel(nextDate,{weekday:'long',day:'numeric',month:'long'})+(weekCaption(nextDate,b)&&weekCaption(nextDate,b)!=='Outside semester'?' · '+weekCaption(nextDate,b):''))+'</p>'+nextRows.map((r,i)=>row(r,nextDate,i===0)).join('');}
- return overviewPanel(todayRows.length?"Today's schedule":'Next scheduled routine',body||'<p class="overview-quiet">No upcoming sessions scheduled.</p>','routine','Full routine');
-}
-function overviewExamPanel(exams,clock){
- if(!exams.length)return '';
- const body=exams.slice(0,4).map(e=>'<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short'}).toUpperCase())+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc([e.time+(e.end?'–'+e.end:''),e.room].filter(Boolean).join(' · '))+'</small></div><span class="overview-exam-days">'+esc(e.date===clock.d?'Today':overviewDays(clock.d,e.date)+' days')+'</span></div>').join('');
- return overviewPanel('Upcoming examinations',body,'calendar','All exams');
-}
-function overviewFocus(clock,exams,pending,tasks,research){
- const suggestions=[];
- const urgent=tasks.filter(t=>t.date&&t.date<=datePlus(clock.d,7));
- if(urgent.length)suggestions.push({icon:'task',tone:'warm',title:urgent.some(t=>t.date<clock.d)?'Review outstanding deadlines':'Prioritize upcoming deadlines',detail:urgent.slice(0,2).map(t=>t.name).join(' · '),page:'tasks'});
- if(exams.length){const first=exams[0],names=exams.filter(e=>e.date===first.date).map(e=>e.name).join(' & ');suggestions.push({icon:'calendar',tone:'warm',title:'Prepare for final examinations',detail:names+' · '+dateLabel(first.date,{day:'numeric',month:'long'}),page:'calendar'});}
- if(pending.length)suggestions.push({icon:'check',tone:'blue',title:pending.length+' assessment result'+(pending.length===1?'':'s')+' pending',detail:pending.map(c=>c.name).join(' · '),page:'postgraduate'});
- if(research&&research.progress<100){const stage=research.stage||'';suggestions.push({icon:'research',tone:'green',title:'Continue your research',detail:[stage,research.direction||research.name].filter(Boolean).join(' · '),page:'research'});}
- if(!suggestions.length&&tasks.length)suggestions.push({icon:'task',tone:'blue',title:'Review open assignments',detail:tasks.length+' outstanding',page:'tasks'});
- if(!suggestions.length)return '';
- return overviewPanel('Academic focus',suggestions.slice(0,4).map(s=>'<a class="overview-focus-row" href="#'+s.page+'"><span class="overview-symbol '+s.tone+'">'+overviewIcon(s.icon)+'</span><span class="overview-focus-text"><strong>'+esc(s.title)+'</strong><small>'+esc(s.detail)+'</small></span>'+overviewIcon('arrow')+'</a>').join(''),'','');
+ return '<section class="overview-identity">'+avatar+'<div class="overview-person"><span class="overview-greeting">'+esc(clock.greeting)+'</span><h2>'+esc(name)+'</h2><p>'+esc([p?.chineseName,degree?.name||p?.title].filter(Boolean).join(' · '))+'</p><div class="overview-person-meta">'+(degree?.studentId?'<span>Student ID <strong>'+esc(degree.studentId)+'</strong></span>':'')+(term?'<span>'+esc(term)+'</span>':'')+'</div></div><div class="overview-university">'+(degree?universityLogo(degree):'')+'<div>'+(degree?'<strong>'+esc(degree.university)+'</strong>':'')+(degree?.status==='Ongoing'?'<span class="overview-active">● Current student</span>':'')+'</div></div></section>';
 }
 function overviewResearch(r,degree){
- if(!r)return '';
- return overviewPanel('Research status','<div class="overview-research"><span class="overview-symbol green">'+overviewIcon('research')+'</span><div><strong>'+esc(r.direction||r.name)+'</strong>'+(r.stage?'<span class="overview-stage">'+esc(r.stage)+'</span>':'')+'</div></div><dl class="overview-research-details">'+(r.supervisor||degree?.supervisor?'<div><dt>Supervisor</dt><dd>'+esc(r.supervisor||degree.supervisor)+'</dd></div>':'')+(r.target?'<div><dt>Publication target</dt><dd>'+esc(r.target)+'</dd></div>':'')+'</dl>','research','Research');
+ const direction=r?.direction||'',thesis=degree?.thesis||'',stage=r?.stage||'',supervisor=r?.supervisor||degree?.supervisor||'',target=r?.target||'';
+ if(!r&&!thesis&&!supervisor&&!degree?.graduation)return '';
+ const fields=[['Supervisor',supervisor],['Current stage',stage],['Publication target',target],['Expected graduation',validDate(degree?.graduation)?dateLabel(degree.graduation,{month:'long',year:'numeric'}):'']].filter(([,v])=>v);
+ const title=direction||thesis||r?.name||'Graduate research';
+ const thesisLine=thesis&&thesis!==title?'<div class="overview-thesis-title"><span class="muted">Thesis title</span><strong>'+esc(thesis)+'</strong></div>':'';
+ const details=fields.length?'<dl class="overview-research-facts">'+fields.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd'+(k==='Current stage'?' class="overview-stage-value"':'')+'>'+esc(v)+'</dd></div>').join('')+'</dl>':'';
+ const body='<div class="overview-research-intro"><span class="overview-symbol blue">'+overviewIcon('research')+'</span><div>'+(direction?'<span class="overview-kicker">Research direction</span>':'')+'<h3>'+esc(title)+'</h3></div></div>'+thesisLine+details;
+ return overviewPanel('Research & thesis',body,'research','Research workspace','overview-research-primary');
+}
+function overviewCoursework(clock,degree,b,pg){
+ const current=pg.filter(c=>!degree?.currentTerm||c.term===degree.currentTerm||c.term===''),pending=pg.filter(c=>finished(c)&&c.score===''),unfinished=current.filter(c=>!finished(c));
+ // Do not declare the degree's required coursework complete based on semester number.
+ if(!unfinished.length&&!pending.length)return '';
+ const compact=!unfinished.length,metrics=compact?[['Results pending',pending.length]]:[['Courses',current.length],['Finals finished',current.filter(finished).length+' / '+current.length],['Results pending',pending.length]];
+ let calendar='';
+ if(!compact&&b){const end=datePlus(b.start,b.weeks*7-1),week=teachingWeek({termStart:b.start},clock.d);if(week>=1&&week<=b.weeks){const pct=Math.max(0,Math.min(100,overviewDays(b.start,clock.d)/(b.weeks*7)*100));calendar='<div class="overview-course-calendar"><div><span class="muted">'+(b.official?'Semester progress':'Teaching schedule progress')+'</span><strong>Week '+week+' / '+b.weeks+'</strong></div><div class="bar" role="progressbar" aria-label="Calendar progress" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><div class="overview-calendar-end"><span class="muted">'+(b.official?'Semester ends':'Teaching span ends')+' '+esc(dateLabel(end))+'</span></div></div>';}}
+ const pendingText=compact?'<p class="muted overview-results-note">'+esc(pending.map(c=>c.name).join(' · '))+'</p>':'';
+ return overviewPanel(compact?'Awaiting results':'Current coursework','<div class="overview-course-metrics">'+metrics.map(([k,v])=>'<div><strong>'+esc(v)+'</strong><span>'+esc(k)+'</span></div>').join('')+'</div>'+pendingText+calendar,'postgraduate','Course records','overview-coursework');
+}
+function overviewUpcomingClasses(clock){
+ const upcoming=d=>classesOn(d).filter(r=>!r.exam&&(d!==clock.d||!r.end||r.end>clock.time));
+ const rows=upcoming(clock.d);if(rows.length)return rows.map(r=>({...r,date:clock.d,time:r.start,kind:'class'}));
+ const dates=new Set();for(const r of data.routine){
+  let first=datePlus(clock.d,1);if(r.termStart){const start=datePlus(r.termStart,(r.weekFrom-1)*7);if(start>first)first=start;}
+  let candidate=datePlus(first,(days.indexOf(r.day)-weekdayIndex(first)+7)%7);
+  for(let i=0;i<=data.courses.length&&activeClass(r,candidate);i++,candidate=datePlus(candidate,7)){if(upcoming(candidate).length){dates.add(candidate);break;}}
+ }
+ const next=[...dates].sort()[0];return next?upcoming(next).map(r=>({...r,date:next,time:r.start,kind:'class'})):[];
+}
+function overviewAgenda(clock,exams){
+ const classes=overviewUpcomingClasses(clock);
+ const tasks=data.tasks.filter(t=>t.status!=='Completed'&&validDate(t.date)).map(t=>({name:t.name,date:t.date,kind:'assignment',time:'',source:'tasks'}));
+ const projects=data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)&&validDate(c.assessmentDate)).map(c=>({name:c.assessmentTitle||c.name,date:c.assessmentDate,kind:'assignment',time:'',source:'tasks'}));
+ const milestones=data.research.filter(r=>r.progress<100&&validDate(r.date)).map(r=>({name:r.name,date:r.date,kind:'research',time:'',source:'research'}));
+ const events=data.calendar.filter(e=>e.type!=='Exam'&&validDate(e.date)&&e.date>=clock.d).map(e=>({name:e.name,date:e.date,time:e.time,kind:e.type==='Deadline'?'deadline':e.type==='Meeting'?'meeting':e.type==='Class'?'class':'event',source:'calendar'}));
+ const rows=[...classes,...exams.map(e=>({...e,kind:'exam'})),...tasks,...projects,...milestones,...events];
+ const unique=rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date&&(s.time||'')===(r.time||''))===i);
+ return unique.sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
+}
+function overviewSchedule(clock,exams){
+ const rows=overviewAgenda(clock,exams);if(!rows.length)return '';
+ const labels={class:'Class',exam:'Final exam',assignment:'Assignment deadline',research:'Research milestone',deadline:'Deadline',meeting:'Meeting',event:'Event'};
+ const body=rows.slice(0,6).map(r=>{
+ const overdue=r.date<clock.d,ongoing=r.date===clock.d&&r.time&&r.time<=clock.time&&r.end>clock.time;
+ const timing=r.kind==='class'?(ongoing?'In progress':overviewCountdown(r.date,r.time,clock)):r.date===clock.d?'Today':overdue?'Overdue':overviewDays(clock.d,r.date)+' days';
+ const detail=[r.time+(r.end?'–'+r.end:''),r.room||''].filter(Boolean).join(' · ');
+ const link=r.source||(r.kind==='class'?'routine':'calendar');
+ return '<a class="overview-agenda-row" href="#'+link+'"><div class="overview-date '+(r.kind==='exam'||overdue?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short'}).toUpperCase())+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><span class="overview-agenda-timing'+(overdue?' overdue':'')+'">'+esc(timing)+'</span></a>';
+ }).join('');
+ return overviewPanel('Upcoming schedule',body,'','','overview-agenda');
 }
 function dashboard(now=new Date()){
- const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),b=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'&&(!degree?.currentTerm||c.term===degree.currentTerm||c.term==='')),pending=pg.filter(c=>finished(c)&&c.score===''),exams=overviewExams(clock),tasks=overviewTasks(),research=data.research.find(r=>r.stage&&r.progress<100)||data.research.find(r=>r.progress<100)||data.research[0];
- const tiles=[['book','blue','Enrolled courses',pg.length,'postgraduate'],['check','green','Finals finished',pg.filter(finished).length+' / '+pg.length,'postgraduate'],['calendar','warm','Upcoming exams',exams.length,'calendar'],['clock','violet','Awaiting results',pending.length,'postgraduate']];
- const metrics='<div class="overview-metrics">'+tiles.map(([icon,tone,label,value,page])=>'<a class="panel overview-metric" href="#'+page+'"><span class="overview-symbol '+tone+'">'+overviewIcon(icon)+'</span><span class="overview-metric-number">'+esc(value)+'</span><span class="muted">'+esc(label)+'</span></a>').join('')+'</div>';
- const deadlines=tasks.length?overviewPanel('Open deadlines & assignments',tasks.slice(0,4).map(t=>'<div class="overview-deadline"><strong>'+esc(t.name)+'</strong><span class="muted">'+esc(t.date?dateLabel(t.date):'No deadline set')+'</span></div>'),'tasks','All assignments'):'';
- const shortcuts='<nav class="overview-shortcuts" aria-label="Quick access">'+[['postgraduate','book','Courses'],['routine','calendar','Routine'],['analytics','chart','Analytics'],['profile','user','Profile']].map(([p,i,l])=>'<a href="#'+p+'">'+overviewIcon(i)+'<span>'+l+'</span>'+overviewIcon('arrow')+'</a>').join('')+'</nav>';
- return '<div class="overview-page"><div class="overview-date-line">'+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'<span>'+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,b)+overviewSemester(clock,b)+metrics+'<div class="overview-grid"><div class="overview-column">'+overviewRoutine(clock,b)+overviewExamPanel(exams,clock)+deadlines+'</div><div class="overview-column">'+overviewFocus(clock,exams,pending,tasks,research)+overviewResearch(research,degree)+'</div></div>'+shortcuts+'</div>';
+ const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),bounds=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'),research=data.research.find(r=>r.direction&&r.progress<100)||data.research.find(r=>r.stage&&r.progress<100)||data.research.find(r=>r.progress<100)||data.research[0],exams=overviewExams(clock);
+ const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),schedule=overviewSchedule(clock,exams);
+ return '<div class="overview-page research-first"><div class="overview-date-line">'+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'<span>'+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+coursework+schedule+'</div>':'')+'</div>';
 }
 function table(k){const fs=schemas[k];let rows=[...data[k]];if(k==='calendar'||k==='tasks')rows.sort((a,b)=>a.date.localeCompare(b.date));return panel(pages.find(p=>p[0]===k)[2],rows.length?`<div class="tablewrap"><table><thead><tr>${fs.map(f=>`<th>${esc(f[1])}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr>${fs.map(f=>`<td>${esc(r[f[0]]===''?'—':r[f[0]])}${r[f[0]]!==''&&['score','progress'].includes(f[0])?'%':''}</td>`).join('')}<td>${controls(k,r)}</td></tr>`).join('')}</tbody></table></div>`:empty('No records yet. Use the Add button to create your first record.'));}
 
