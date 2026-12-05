@@ -147,7 +147,7 @@ async function merge(d){
  if(missing.length)throw Error('Import incomplete: '+missing.length+' of '+rows.length+' records missing. Retry the same file.');
  toast('Import verified: '+rows.length+' records present (existing IDs preserved).');
 }
-$('#view').addEventListener('error',e=>{if(e.target.classList?.contains('university-logo'))e.target.hidden=true;},true);
+$('#view').addEventListener('error',e=>{if(e.target.classList?.contains('university-logo')||e.target.classList?.contains('profile-photo'))e.target.hidden=true;},true);
 $('#view').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!session)return;
  if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
