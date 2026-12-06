@@ -36,3 +36,6 @@ No public portfolio, document vault, official university integration or offline-
 
 ## Application experience (v0.7.0)
 The same AcademicOS monogram is used for sign-in, session restoration, navigation, favicon and installation icons. The web app manifest uses the production root as its start URL and standalone display mode. Installation is optional and browser-dependent; Settings contains platform instructions. No service worker is registered, no offline cache is added, and no authentication or record-storage changes are made. Network access and normal sign-in remain required. Browser installation and launch behavior must be verified on real devices.
+
+## Release candidate (v0.9.0)
+Calendar dates must be real dates between 1900 and 2100. Numeric import values reject boolean, array, object, empty-whitespace and nondecimal input; valid decimal strings remain compatible. Degree semester counts must be integers and the current semester may not exceed the total. Invalid existing records may need correction before loading a complete workspace. See RELEASE_CHECKLIST.md for source checks and outstanding live acceptance tests. This version is not a confirmed v1.0.0 release.

@@ -1,0 +1,35 @@
+# AcademicOS release readiness — v0.9.0
+
+This is a release candidate, not a security certification or a confirmed production release. Do not tag v1.0.0 until the applicable live checks have passed. Use synthetic records or a separate authorized test account; do not clear or overwrite the owner's workspace.
+
+## Automated source checks
+
+- [x] HBUT grade calculation and boundary tests
+- [x] Workspace, route and render regression tests
+- [x] Research type, progress and deadline tests
+- [x] Exam deduplication and start/end boundary tests
+- [x] Synchronization throttle, backoff and editor guards (mocked)
+- [x] Import validation, real dates and numeric boundaries
+- [x] Manifest and static security configuration checks
+
+Run:
+```sh
+node academic-grading.test.js
+node workspace.test.js
+```
+
+## Live verification — pending
+
+- [ ] Confirm Cloudflare deployment is serving v0.9.0.
+- [ ] Export and privately retain a backup; verify import using a separate test account.
+- [ ] Verify actual owner-only RLS CRUD and denial of cross-account/anonymous access; confirm signups are disabled.
+- [ ] Test sign-in with and without Remember me; refresh, sign-out, cross-tab sign-out, expiry and recovery.
+- [ ] Verify edits, deletes, and conflict handling across two devices; test offline/reconnect without unintended writes.
+- [ ] Verify schedule transitions and calendar week boundaries against actual academic records.
+- [ ] Test every route at 320, 375, 390, 430, 768, 1024, 1366, 1920 and 2560 CSS px, including landscape, browser zoom, touch and keyboard.
+- [ ] Check Android Chrome and iOS Safari plus desktop Chrome/Edge; verify both themes, drawer, dialogs and tables.
+- [ ] Test optional installation and launch on supported devices; confirm no offline record cache.
+- [ ] Verify deployed security headers and review browser console/network errors.
+- [ ] Resolve or explicitly accept public static profile photograph exposure; removal from the current tree does not erase prior Git history or cached copies.
+
+The source checks do not verify the production database, real-device layout, or deployed HTTP response. Installation depends on browser support. AcademicOS requires network access; no offline writes or private-record service worker cache.
