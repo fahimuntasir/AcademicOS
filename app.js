@@ -121,11 +121,11 @@ function overviewUpcomingClasses(clock){
 }
 function overviewAgenda(clock,exams){
  const classes=overviewUpcomingClasses(clock);
- const tasks=data.tasks.filter(t=>t.status!=='Completed'&&validDate(t.date)).map(t=>({name:t.name,course:t.course||'',date:t.date,kind:'assignment',time:'',source:'tasks'}));
- const projects=data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)&&validDate(c.assessmentDate)).map(c=>({name:c.assessmentTitle||c.name,course:c.name,date:c.assessmentDate,kind:'assignment',time:'',source:'tasks'}));
+ const tasks=data.tasks.filter(t=>t.status!=='Completed'&&validDate(t.date)).map(t=>{const matches=data.courses.filter(c=>t.course&&c.name.trim().toLowerCase()===t.course.trim().toLowerCase()),c=matches.length===1?matches[0]:null;return {name:t.name,course:t.course||'',term:c?.term||'',degree:c?.degree||'',status:t.status,date:t.date,kind:'assignment',time:'',source:'tasks'};});
+ const projects=data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)&&validDate(c.assessmentDate)).map(c=>({name:c.assessmentTitle||c.name,course:c.name,term:c.term||'',degree:c.degree,status:c.assessmentStatus||'Pending',date:c.assessmentDate,kind:'assignment',time:'',source:'tasks'}));
  const milestones=data.research.filter(r=>['Milestone','Publication','Thesis'].includes(researchKind(r))&&r.progress!==100&&validDate(r.date)).map(r=>({name:r.name,date:r.date,kind:'research',time:'',source:'research'}));
  const events=data.calendar.filter(e=>e.type!=='Exam'&&validDate(e.date)&&e.date>=clock.d).map(e=>({name:e.name,date:e.date,time:e.time,kind:e.type==='Deadline'?'deadline':e.type==='Meeting'?'meeting':e.type==='Class'?'class':'event',source:'calendar'}));
- const rows=[...classes,...exams.map(e=>({...e,kind:'exam'})),...tasks,...projects,...milestones,...events];
+ const rows=[...classes,...exams.map(e=>({...e,kind:'exam'})),...projects,...tasks,...milestones,...events];
  const normalize=v=>String(v||'').trim().toLowerCase();
  const unique=rows.filter((r,i)=>rows.findIndex(s=>normalize(s.name)===normalize(r.name)&&s.date===r.date&&(s.time||'')===(r.time||'')&&((r.kind!=='assignment'&&s.kind!=='assignment')||(r.kind===s.kind&&normalize(s.course)===normalize(r.course))))===i);
  return unique.sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
@@ -159,18 +159,21 @@ function overviewExamPanel(exams,clock,b){
  }).join('');
  return overviewPanel('Upcoming examinations',body,'calendar','All exams','overview-exam-panel');
 }
-function overviewOtherSchedule(clock,exams){
+function overviewOtherSchedule(clock,exams,b=semesterBounds()){
  const rows=overviewAgenda(clock,exams).filter(r=>r.kind!=='exam'&&(r.kind!=='class'||r.source==='calendar'));if(!rows.length)return '';
  const labels={class:'Class',assignment:'Assignment deadline',research:'Research milestone',deadline:'Deadline',meeting:'Meeting',event:'Event'};
  const body=rows.slice(0,5).map(r=>{
- const days=overviewDays(clock.d,r.date),timing=days<0?'Overdue':days===0?'Today':days===1?'Tomorrow':days+' days';
- return '<a class="overview-agenda-row" href="#'+(r.source||'calendar')+'"><div class="overview-date '+(days<0?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(r.course&&r.course.trim().toLowerCase()!==r.name.trim().toLowerCase()?'<small class="overview-agenda-course">'+esc(r.course)+'</small>':'')+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div><span class="overview-agenda-timing'+(days<0?' overdue':'')+'">'+esc(timing)+'</span></a>';
+ const days=overviewDays(clock.d,r.date),timing=days<0?Math.abs(days)+' '+(days===-1?'day':'days')+' overdue':days===0?'Today':days===1?'Tomorrow':days+' days remaining';
+ const assignment=r.kind==='assignment',title=r.course||r.name,period=assignment&&r.degree?overviewAcademicPeriod(r.date,b,r.term||'','',r.degree):'';
+ const detail=assignment&&r.course&&r.name.trim().toLowerCase()!==r.course.trim().toLowerCase()?r.name:labels[r.kind]||'Event';
+ const state=days<0?'Overdue':assignment?(r.status||'Pending'):'Scheduled';
+ return '<a class="overview-agenda-row overview-exam" href="#'+(r.source||'calendar')+'"><div class="overview-date '+(days<0?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(title)+'</strong><small>'+esc(dateLabel(r.date,{weekday:'long'}))+'</small>'+(period?'<small class="overview-period-label">'+esc(period)+'</small>':'')+'<small class="overview-agenda-detail">'+esc(detail)+(r.time?' · '+esc(r.time):'')+'</small></div><div class="overview-exam-status">'+statusLabel(state)+'<small>'+esc(timing)+'</small></div></a>';
  }).join('');
- return overviewPanel('Other deadlines & events',body,'','','overview-agenda');
+ return overviewPanel('Other deadlines & events',body,'','','overview-agenda overview-exam-panel');
 }
 function dashboard(now=new Date()){
  const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),bounds=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'),research=primaryResearchRecord(),exams=overviewExams(clock);
- const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock,bounds),other=overviewOtherSchedule(clock,exams),schedule=routine+examination+other;
+ const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock,bounds),other=overviewOtherSchedule(clock,exams,bounds),schedule=routine+examination+other;
  return '<div class="overview-page research-first"><div class="overview-date-line"><span class="overview-date-item">'+workspaceIcon('date')+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span><span class="overview-date-item">'+workspaceIcon('clock')+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+(coursework?'<div class="overview-column">'+coursework+'</div>':'')+(schedule?'<div class="overview-column">'+schedule+'</div>':'')+'</div>':'')+'</div>';
 }
 function table(k){
