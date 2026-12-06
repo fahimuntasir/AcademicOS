@@ -37,3 +37,7 @@ The source checks do not verify the production database, real-device layout, or 
 
 ## Additional automated verification
 - [ ] Confirm the Release checks workflow passes the synthetic Chromium browser smoke test. This is separate from physical-device and production checks.
+
+## Acceptance update — 2026-12-06
+- Owner reports completing the in-chat acceptance checklist (phone/computer, version, navigation/themes, sign-in/Remember me/sign-out, cross-device sync, backup and photo exposure decision). These are owner-reported, not independently witnessed; the full live checklist remains subject to verification where not covered by that report.
+- GitHub run 47620301578 passed all five source-test suites, but Playwright installation failed on ubuntu-26.04 before any browser checks ran. Pin the CI runner to ubuntu-24.04; require the complete browser suite to pass before release.
