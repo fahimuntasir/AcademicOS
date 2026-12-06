@@ -454,3 +454,9 @@ main>.workspace-header{align-items:center;gap:12px;margin-bottom:9px}
 .workspace-statusline #workspaceMode{font-weight:550;gap:7px}
 .workspace-statusline #workspaceMode .workspace-icon{width:13px;height:13px;flex:0 0 13px}
 .workspace-statusline{column-gap:8px}
+
+/* Natural academic-period labels with quieter supporting totals. */
+.overview-period-grid>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:11px 13px}
+.overview-period-grid strong{font-size:clamp(17px,1.65vw,22px);white-space:normal;line-height:1.25;letter-spacing:-.3px}
+.overview-period-grid span{font-size:11px;font-weight:500;line-height:1.4}
+@media(max-width:650px){.overview-period-grid>div{padding:10px;gap:3px}.overview-period-grid strong{font-size:17px}.overview-period-grid span{font-size:10px}}
