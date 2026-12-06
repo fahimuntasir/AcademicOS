@@ -4,6 +4,14 @@ const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { setTimeout: delay } = require('node:timers/promises');
+// Poll via direct CDP evaluation rather than waitForFunction's in-page eval.
+// Keep the application's Content Security Policy enabled.
+async function eventually(page,predicate,arg){
+ const until=Date.now()+15000;
+ do{if(await page.evaluate(predicate,arg))return;await delay(100);}while(Date.now()<until);
+ throw Error('Timed out checking: '+predicate.toString());
+}
 const origin = 'https://academicos-101.pages.dev';
 const user = '00000000-0000-4000-8000-000000000001';
 const rows = [
@@ -43,13 +51,13 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   await page.locator('#loginEmail').fill('example@example.test');
   await page.locator('#loginPassword').fill('synthetic-password');
   await page.locator('#loginButton').click();
-  await page.waitForFunction(()=>!document.body.classList.contains('signed-out'));
+  await eventually(page,()=>!document.body.classList.contains('signed-out'));
   const routes=['dashboard','profile','postgraduate','undergraduate','awards','research','routine','calendar','tasks','settings'];
   for(const [width,height] of [[320,700],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[844,390]]){
    await page.setViewportSize({width,height});
    for(const route of routes){
     await page.evaluate(r=>{location.hash=r},route);
-    await page.waitForFunction(r=>document.querySelector('#nav a[aria-current="page"]')?.getAttribute('href')==='#'+r,route);
+    await eventually(page,r=>document.querySelector('#nav a[aria-current="page"]')?.getAttribute('href')==='#'+r,route);
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
     assert.equal(overflow,false,'Horizontal page overflow: '+width+'x'+height+' '+route);
    }
@@ -59,14 +67,14 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   await page.locator('#menuToggle').click();
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'true');
   await page.locator('#nav a[href="#profile"]').click();
-  await page.waitForFunction(()=>location.hash==='#profile'&&!document.body.classList.contains('drawer-open'));
+  await eventually(page,()=>location.hash==='#profile'&&!document.body.classList.contains('drawer-open'));
   await page.locator('#theme').click();
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('theme-dark')),true);
   await page.locator('.mobile-brand').click();
-  await page.waitForFunction(()=>!location.hash&&document.querySelector('#heading').textContent==='Overview');
+  await eventually(page,()=>!location.hash&&document.querySelector('#heading').textContent==='Overview');
   await page.locator('#menuToggle').click();
   await page.locator('#logout').click();
-  await page.waitForFunction(()=>document.body.classList.contains('signed-out'));
+  await eventually(page,()=>document.body.classList.contains('signed-out'));
   assert.equal(await page.locator('#view').innerHTML(),'');
   assert.deepEqual(errors,[]);
   console.log('Synthetic browser smoke checks passed.');

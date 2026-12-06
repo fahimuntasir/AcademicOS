@@ -41,3 +41,5 @@ The source checks do not verify the production database, real-device layout, or 
 ## Acceptance update — 2026-12-06
 - Owner reports completing the in-chat acceptance checklist (phone/computer, version, navigation/themes, sign-in/Remember me/sign-out, cross-device sync, backup and photo exposure decision). These are owner-reported, not independently witnessed; the full live checklist remains subject to verification where not covered by that report.
 - GitHub run 47620301578 passed all five source-test suites, but Playwright installation failed on ubuntu-26.04 before any browser checks ran. Pin the CI runner to ubuntu-24.04; require the complete browser suite to pass before release.
+
+- GitHub run 47630525829 installed Chromium successfully and passed all ten viewport overflow/navigation checks. The final sign-out polling assertion failed because Playwright waitForFunction used eval blocked by CSP. The test now polls via direct browser evaluation without changing CSP, preserving the same assertion. Full rerun remains required.
