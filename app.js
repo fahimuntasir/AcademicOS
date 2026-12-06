@@ -98,7 +98,7 @@ function overviewCoursework(clock,degree,b,pg){
  const registered=current.reduce((sum,c)=>sum+c.credits,0);
  const creditNumber=v=>Number(v.toFixed(4)).toString();
  const metrics=compact?(pending.length?[['Results pending',pending.length]]:[]):[
-  ['Registered courses',current.length],['Registered credits',creditNumber(registered)],['Final assessments finished',current.filter(finished).length+' / '+current.length],['Results pending',pending.length]
+  ['Registered courses',current.length],['Registered credits',creditNumber(registered)],['Assessments completed',current.filter(finished).length],['Results pending',pending.length]
  ];
  const termNote=!compact&&(!degree?.currentTerm||current.some(c=>c.term===''))?'<p class="muted overview-credit-note">'+(!degree?.currentTerm?'Semester not set; totals cover recorded postgraduate courses.':'Totals include courses without an assigned semester.')+'</p>':'';
  const scope=!compact&&degree?.currentTerm?'<p class="overview-credit-scope">Semester '+esc(degree.currentTerm)+'</p>':'';
@@ -154,7 +154,7 @@ function overviewExamPanel(exams,clock,b){
   const phase=examPhase(e,clock),live=phase==='live';
   const days=overviewDays(clock.d,e.date),timing=live?'In progress':days===0?'Today':days===1?'Tomorrow':days+' days remaining';
   const detail=[e.time+(e.end?'–'+e.end:''),e.room].filter(Boolean).join(' · '),period=overviewAcademicPeriod(e.date,b,e.term||'','',e.degree||'Postgraduate');
-  return '<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc(dateLabel(e.date,{weekday:'long'}))+'</small>'+(period?'<small class="overview-period-label">'+esc(period)+'</small>':'')+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><div class="overview-exam-status"><span class="overview-exam-state">'+(live?'In progress':phase==='started'?'Start time passed':'Scheduled')+'</span><small>'+esc(timing)+'</small></div></div>';
+  return '<div class="overview-exam"><div class="overview-date"><strong>'+Number(e.date.slice(8))+'</strong><small>'+esc(dateLabel(e.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-exam-info"><strong>'+esc(e.name)+'</strong><small>'+esc(dateLabel(e.date,{weekday:'long'}))+'</small>'+(period?'<small class="overview-period-label">'+esc(period)+'</small>':'')+(detail?'<small>'+esc(detail)+'</small>':'')+'</div><div class="overview-exam-status">'+statusLabel(live?'In progress':phase==='started'?'Start time passed':'Scheduled')+'<small>'+esc(timing)+'</small></div></div>';
  }).join('');
  return overviewPanel('Upcoming examinations',body,'calendar','All exams','overview-exam-panel');
 }
@@ -174,12 +174,17 @@ function dashboard(now=new Date()){
 }
 function table(k){
  const fs=schemas[k];let rows=[...data[k]];if(k==='calendar'||k==='tasks')rows.sort((a,b)=>a.date.localeCompare(b.date));
- return panel(pages.find(p=>p[0]===k)[2],rows.length?'<div class="tablewrap"><table class="responsive-record-table" role="table"><thead role="rowgroup"><tr role="row">'+fs.map(f=>'<th role="columnheader" scope="col">'+esc(f[1])+'</th>').join('')+'<th class="manage-column" scope="col" role="columnheader">Actions</th></tr></thead><tbody role="rowgroup">'+rows.map(r=>'<tr role="row">'+fs.map((f,i)=>'<td role="cell" '+(i===0?'class="record-title"':'data-label="'+esc(f[1])+'"')+'>'+esc(r[f[0]]===''?'—':r[f[0]])+(r[f[0]]!==''&&['score','progress'].includes(f[0])?'%':'')+'</td>').join('')+'<td role="cell" class="record-actions">'+controls(k,r)+'</td></tr>').join('')+'</tbody></table></div>':empty('No records yet. Use the Add button to create your first record.'));
+ return panel(pages.find(p=>p[0]===k)[2],rows.length?'<div class="tablewrap"><table class="responsive-record-table" role="table"><thead role="rowgroup"><tr role="row">'+fs.map(f=>'<th role="columnheader" scope="col">'+esc(f[1])+'</th>').join('')+'<th class="manage-column" scope="col" role="columnheader">Actions</th></tr></thead><tbody role="rowgroup">'+rows.map(r=>'<tr role="row">'+fs.map((f,i)=>'<td role="cell" '+(i===0?'class="record-title"':'data-label="'+esc(f[1])+'"')+'>'+(f[0]==='status'?statusLabel(r[f[0]]):esc(r[f[0]]===''?'—':r[f[0]]))+(r[f[0]]!==''&&['score','progress'].includes(f[0])?'%':'')+'</td>').join('')+'<td role="cell" class="record-actions">'+controls(k,r)+'</td></tr>').join('')+'</tbody></table></div>':empty('No records yet. Use the Add button to create your first record.'));
 }
 
 const isWritten=c=>['Written examination','Examination'].includes(c.assessmentMethod);
 const isProjectAssessment=c=>['Report','PPT','Report + PPT','Project','Practical'].includes(c.assessmentMethod);
 const finished=c=>c.assessmentStatus==='Finished';
+function statusLabel(value){
+ const text=String(value||'Not set');
+ const tone=['Finished','Completed','Done','Result recorded','All graded','Graduated'].includes(text)?'complete':['Pending','Result pending','Date pending','Status pending','Start time passed'].includes(text)?'pending':['Scheduled','In progress','Ongoing','Current study'].includes(text)?'active':text==='Overdue'?'overdue':'neutral';
+ return '<span class="record-status status-'+tone+'">'+esc(text)+'</span>';
+}
 const resultLabel=c=>c.score!==''?'Result recorded':finished(c)?'Result pending':'Not available';
 const assessmentState=c=>c.assessmentStatus==='Pending'&&isWritten(c)&&c.assessmentDate?'Scheduled':c.assessmentStatus||'Not set';
 const examTime=c=>[c.assessmentStart,c.assessmentEnd].filter(Boolean).join('–');
@@ -206,46 +211,46 @@ function examScheduleCard(r,clock=overviewClock()){
  const detail=[r.time||'',r.room||''].filter(Boolean).join(' · ');
  const edit=c?'<button class="secondary" data-edit="courses" data-id="'+esc(c.id)+'">Edit exam</button>':controls('calendar',r.event);
  const duplicate=r.duplicates?.length?'<details class="exam-related" data-exam-related="'+esc(c.id)+'"><summary>Matching calendar '+(r.duplicates.length===1?'entry':'entries')+' ('+r.duplicates.length+')</summary>'+r.duplicates.map(e=>'<div><span>'+esc(e.name+(e.time?' · '+e.time:''))+'</span><div class="actions">'+controls('calendar',e)+'</div></div>').join('')+'</details>':'';
- return '<article class="exam-row"><div class="exam-date"><strong>'+esc(r.date?Number(r.date.slice(8)):'—')+'</strong><small>'+esc(r.date?dateLabel(r.date,{month:'short',year:'numeric'}):'Date')+'</small></div><div class="exam-info"><h3>'+esc(r.name)+'</h3><p class="muted">'+esc(day)+'</p>'+(detail?'<p class="exam-detail">'+esc(detail)+'</p>':'')+(showNote?'<p class="muted">'+esc(note)+'</p>':'')+(r.done&&c.score!==''?'<p class="exam-detail">Score: '+esc(c.score)+'/100</p>':'')+duplicate+'</div><div class="exam-row-actions"><span class="tag '+(r.done?'assessment-done':'')+'">'+esc(state)+'</span><div class="actions">'+edit+'</div></div></article>';
+ return '<article class="exam-row"><div class="exam-date"><strong>'+esc(r.date?Number(r.date.slice(8)):'—')+'</strong><small>'+esc(r.date?dateLabel(r.date,{month:'short',year:'numeric'}):'Date')+'</small></div><div class="exam-info"><h3>'+esc(r.name)+'</h3><p class="muted">'+esc(day)+'</p>'+(detail?'<p class="exam-detail">'+esc(detail)+'</p>':'')+(showNote?'<p class="muted">'+esc(note)+'</p>':'')+(r.done&&c.score!==''?'<p class="exam-detail">Score: '+esc(c.score)+'/100</p>':'')+duplicate+'</div><div class="exam-row-actions">'+statusLabel(state)+'<div class="actions">'+edit+'</div></div></article>';
 }
 function assessmentCard(c){
- return `<article class="assessment-card"><div class="assessment-heading"><div><h3>${esc(c.assessmentTitle||c.name)}</h3><p class="muted">${esc(c.name)} · ${esc(c.assessmentMethod||'Method not set')}${c.semester?' · '+esc(c.semester):''}</p></div><span class="tag ${finished(c)?'assessment-done':''}">${esc(assessmentState(c))}</span></div><p class="muted">Assessment date: ${esc(c.assessmentDate||'Not set')}${examTime(c)?' · '+esc(examTime(c)):''}${c.assessmentRoom?' · '+esc(c.assessmentRoom):''} · ${esc(resultLabel(c))}${c.score!==''?' · '+esc(c.score)+'/100':''}</p>${c.assessmentNotes?'<p class="muted">'+esc(c.assessmentNotes)+'</p>':''}<div class="assessment-actions">${c.assessmentLink?'<a class="muted" href="'+esc(c.assessmentLink)+'" target="_blank" rel="noopener noreferrer">GitHub project ↗</a>':''}<button type="button" class="secondary" data-edit="courses" data-id="${esc(c.id)}">Edit course assessment</button></div></article>`;
+ return `<article class="assessment-card"><div class="assessment-heading"><div><h3>${esc(c.assessmentTitle||c.name)}</h3><p class="muted">${esc(c.name)} · ${esc(c.assessmentMethod||'Method not set')}${c.semester?' · '+esc(c.semester):''}</p></div>${statusLabel(assessmentState(c))}</div><p class="muted">Assessment date: ${esc(c.assessmentDate||'Not set')}${examTime(c)?' · '+esc(examTime(c)):''}${c.assessmentRoom?' · '+esc(c.assessmentRoom):''} · ${statusLabel(resultLabel(c))}${c.score!==''?' · '+esc(c.score)+'/100':''}</p>${c.assessmentNotes?'<p class="muted">'+esc(c.assessmentNotes)+'</p>':''}<div class="assessment-actions">${c.assessmentLink?'<a class="muted" href="'+esc(c.assessmentLink)+'" target="_blank" rel="noopener noreferrer">GitHub project ↗</a>':''}<button type="button" class="secondary" data-edit="courses" data-id="${esc(c.id)}">Edit course assessment</button></div></article>`;
 }
 
-function metric(label,value){return '<div class="stat"><p>'+esc(label)+'</p><strong>'+esc(value)+'</strong></div>';}
+function metric(label,value,note=''){return '<div class="stat"><p>'+esc(label)+'</p><strong>'+esc(value)+'</strong>'+(note?'<small class="metric-note">'+(note==='All graded'?statusLabel(note):esc(note))+'</small>':'')+'</div>';}
 const num=(n,d=2)=>n===null||n===undefined?'—':Number(n).toFixed(d);
 function universityLogo(r){
  const u=String(r.university||'').trim().toLowerCase(),asset=u==='hubei university of technology'?'assets/logos/hbut.png':u==='changchun university of science and technology'?'assets/logos/cust.png':'';
  return asset?'<img class="university-logo" src="'+asset+'" alt="" width="52" height="52" decoding="async">':'';
 }
-function metadataCard(k,r,omit=[]){return '<article class="assessment-card"><div class="assessment-heading"><div class="degree-heading">'+(k==='degrees'?universityLogo(r):'')+'<h3>'+esc(r.name)+'</h3></div><div>'+controls(k,r)+'</div></div><dl class="record-grid">'+schemas[k].filter(f=>f[0]!=='name'&&!omit.includes(f[0])&&r[f[0]]!=='').map(f=>'<div><dt>'+esc(f[1])+'</dt><dd>'+esc(r[f[0]])+'</dd></div>').join('')+'</dl></article>';}
+function metadataCard(k,r,omit=[]){return '<article class="assessment-card"><div class="assessment-heading"><div class="degree-heading">'+(k==='degrees'?universityLogo(r):'')+'<h3>'+esc(r.name)+'</h3></div><div>'+controls(k,r)+'</div></div><dl class="record-grid">'+schemas[k].filter(f=>f[0]!=='name'&&!omit.includes(f[0])&&r[f[0]]!=='').map(f=>'<div><dt>'+esc(f[1])+'</dt><dd>'+(f[0]==='status'?statusLabel(r[f[0]]):esc(r[f[0]]))+'</dd></div>').join('')+'</dl></article>';}
 function termGroups(rows){const m=new Map();for(const c of rows){const key=c.term===''?'Unassigned semester':String(c.term);if(!m.has(key))m.set(key,[]);m.get(key).push(c);}return [...m].sort((a,b)=>(Number(a[0])||99)-(Number(b[0])||99)).map(([key,courses])=>({name:key==='Unassigned semester'?key:'Semester '+key,courses}));}
 const officialFields=['officialCredits','officialGpa','officialAverage'];
 function semesterLabel(group){const labels=[...new Set(group.courses.map(c=>c.semester).filter(Boolean))];return labels.length===1?labels[0]:labels.length>1?'Multiple academic-year labels':'';}
 function degreeMetrics(rows,graduate,stats){
  const done=rows.filter(finished).length,pending=rows.filter(c=>finished(c)&&c.score==='').length,graded=rows.filter(c=>c.score!=='');
- return graduate?[['Courses',rows.length],['Final assessments finished',done+' / '+rows.length],['Results pending',pending],['Average score / 100',num(graded.length?graded.reduce((n,c)=>n+c.score,0)/graded.length:null)]]:[['CGPA / 5',num(stats.gpa)],['Average score / 100',num(stats.averageScore)],['Earned credits',stats.earnedCredits],['Graded courses',stats.gradedCourses+' / '+stats.courses]];
+ return graduate?[['Courses',rows.length],['Assessments completed',done],['Results pending',pending],['Average score / 100',num(graded.length?graded.reduce((n,c)=>n+c.score,0)/graded.length:null)]]:[['CGPA / 5',num(stats.gpa)],['Average score / 100',num(stats.averageScore)],['Earned credits',stats.earnedCredits],['Graded courses',stats.gradedCourses,stats.courses>0?(stats.gradedCourses===stats.courses?'All graded':(stats.courses-stats.gradedCourses)+' awaiting grades'):'']];
 }
 function degreeCourseTable(courses,graduate){
  const headers=['Course','Credits','Score / 100',graduate?'Assessment':'Grade point / 5','Actions'];
  return '<div class="tablewrap"><table role="table" class="semester-table '+(graduate?'postgraduate-table':'undergraduate-table')+'"><colgroup><col class="col-course"><col class="col-credits"><col class="col-score"><col class="col-gp"><col class="col-actions"></colgroup><thead role="rowgroup"><tr role="row">'+headers.map(h=>'<th role="columnheader" scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody role="rowgroup">'+courses.map(r=>{
  const context=graduate?[r.code,r.teacher].filter(Boolean).join(' · '):'';
  const course='<strong class="degree-course-name">'+esc(r.name)+'</strong>'+(context?'<small class="muted degree-course-context">'+esc(context)+'</small>':'');
- const score=r.score===''?(graduate&&finished(r)?'<small class="muted">Pending</small>':'—'):esc(r.score);
- const detail=graduate?'<span>'+esc(r.assessmentMethod||'—')+'</span><small class="degree-course-context muted">'+esc(assessmentState(r))+'</small>':num(r.score===''?null:HBUTGrading.gradePoint(r.score));
+ const score=r.score===''?(graduate&&finished(r)?statusLabel('Pending'):'—'):esc(r.score);
+ const detail=graduate?'<span>'+esc(r.assessmentMethod||'—')+'</span><small class="degree-course-context">'+statusLabel(assessmentState(r))+'</small>':num(r.score===''?null:HBUTGrading.gradePoint(r.score));
  return '<tr role="row"><td role="cell" class="mobile-course-title">'+course+'</td><td role="cell" data-label="Credits">'+esc(r.credits)+'</td><td role="cell" data-label="Score / 100">'+score+'</td><td role="cell" data-label="'+(graduate?'Assessment':'Grade point / 5')+'">'+detail+'</td><td role="cell" class="mobile-course-actions">'+controls('courses',r)+'</td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function degreeSemester(group,graduate,stats,open=false){
  const c=group.courses,label=semesterLabel(group),graded=c.filter(r=>r.score!=='');
- const metrics=graduate?[['Credits',c.reduce((n,r)=>n+r.credits,0)],['Final assessments',c.filter(finished).length+' / '+c.length],['Results pending',c.filter(r=>finished(r)&&r.score==='').length],['Average / 100',num(graded.length?graded.reduce((n,r)=>n+r.score,0)/graded.length:null)]]:[['GPA / 5',num(stats.gpa)],['Average / 100',num(stats.averageScore)],['Earned credits',stats.earnedCredits],['Cumulative GPA',num(stats.cumulative.gpa)]];
+ const metrics=graduate?[['Credits',c.reduce((n,r)=>n+r.credits,0)],['Assessments completed',c.filter(finished).length],['Results pending',c.filter(r=>finished(r)&&r.score==='').length],['Average / 100',num(graded.length?graded.reduce((n,r)=>n+r.score,0)/graded.length:null)]]:[['GPA / 5',num(stats.gpa)],['Average / 100',num(stats.averageScore)],['Earned credits',stats.earnedCredits],['Cumulative GPA',num(stats.cumulative.gpa)]];
  return '<details class="panel semester-panel" data-semester="'+esc(group.name)+'"'+(open?' open':'')+'><summary><span class="semester-title"><strong>'+esc(group.name)+'</strong><span class="muted">'+esc([label,c.length+' courses'].filter(Boolean).join(' · '))+'</span></span><span class="semester-metrics">'+metrics.map(([k,v])=>'<span><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></span>').join('')+'</span><span class="semester-chevron" aria-hidden="true"></span></summary><div class="semester-body">'+degreeCourseTable(c,graduate)+'</div></details>';
 }
 function degreeView(level){
  const graduate=level==='Postgraduate',rows=data.courses.filter(c=>c.degree===level),records=data.degrees.filter(d=>d.level===level),groups=termGroups(rows);
  const g=graduate?null:HBUTGrading.bySemester(groups);
  const meta=panel(level+' degree',records.map(r=>metadataCard('degrees',r,graduate?[]:officialFields)).join('')||empty('No degree details recorded.'),'<button class="secondary" data-new="degrees">Add degree details</button>');
- const metrics='<div class="stats">'+degreeMetrics(rows,graduate,g?.overall).map(([k,v])=>metric(k,v)).join('')+'</div>';
+ const metrics='<div class="stats">'+degreeMetrics(rows,graduate,g?.overall).map(([k,v,note])=>metric(k,v,note)).join('')+'</div>';
  const current=graduate?records.find(r=>r.status==='Ongoing')?.currentTerm:null;
  const terms=groups.map((group,i)=>degreeSemester(group,graduate,g?.semesters[i],graduate&&(current?group.name==='Semester '+current:i===groups.length-1))).join('');
  const header=groups.length?'<div class="semester-toolbar"><h2>Semester results <span class="muted">('+groups.length+')</span></h2><div class="actions"><button type="button" class="secondary" data-semester-action="expand">Expand all</button><button type="button" class="secondary" data-semester-action="collapse">Collapse all</button></div></div>':'';
@@ -326,7 +331,7 @@ function researchCard(r,kind){
  const state=r.progress===100?'Completed':due&&r.date<today()?'Overdue':r.progress!==''&&r.progress>0?'In progress':r.progress===0?'Not started':'';
  const fields=schemas.research.filter(f=>!['name','kind','progress','date','notes'].includes(f[0])&&r[f[0]]!=='').map(f=>'<div><dt>'+esc(f[1])+'</dt><dd>'+esc(r[f[0]])+'</dd></div>').join('');
  const progress=r.progress!==''?'<div class="research-progress"><div><span>Progress</span><strong>'+esc(r.progress)+'%</strong></div><div class="bar" role="progressbar" aria-label="Recorded progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+esc(r.progress)+'"><i style="width:'+esc(r.progress)+'%"></i></div></div>':'';
- return '<article class="research-record"><div class="research-record-head"><div><h3>'+esc(r.name)+'</h3>'+(date?'<p class="muted">Target date · '+esc(date)+'</p>':'')+'</div>'+(state?'<span class="tag '+(state==='Completed'?'research-done':state==='Overdue'?'research-overdue':'')+'">'+esc(state)+'</span>':'')+'</div>'+progress+(fields?'<dl class="record-grid">'+fields+'</dl>':'')+(r.notes?'<div class="research-notes"><span class="muted">Notes</span><p>'+esc(r.notes)+'</p></div>':'')+'<div class="research-record-actions actions">'+controls('research',r)+'</div></article>';
+ return '<article class="research-record"><div class="research-record-head"><div><h3>'+esc(r.name)+'</h3>'+(date?'<p class="muted">Target date · '+esc(date)+'</p>':'')+'</div>'+(state?statusLabel(state):'')+'</div>'+progress+(fields?'<dl class="record-grid">'+fields+'</dl>':'')+(r.notes?'<div class="research-notes"><span class="muted">Notes</span><p>'+esc(r.notes)+'</p></div>':'')+'<div class="research-record-actions actions">'+controls('research',r)+'</div></article>';
 }
 function researchView(){
  const groups=[['Research overview','Research direction, supervision and current stage.','research'],['Milestone','Research objectives and target dates.','tasks'],['Literature','Paper titles, references and reading notes.','undergraduate'],['Publication','Manuscripts, target journals and submission milestones.','awards'],['Thesis','Writing, submission and defense milestones.','postgraduate']];
