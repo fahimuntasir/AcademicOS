@@ -67,6 +67,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   assert.equal(await page.locator('#manageIcon svg').count(),1);
   assert.equal(await page.locator('#workspaceMode svg').count(),1);
   assert.equal(await page.locator('.workspace-statusline #notice').count(),1);
+  assert.equal((await page.locator('#workspaceMode').textContent()).trim(),'View mode');
+  assert.equal(await page.locator('#workspaceMode').getAttribute('aria-label'),'View mode · Editing locked');
   for(const id of ['#theme','#syncNow']){const box=await page.locator(id).boundingBox();assert.ok(box&&box.width<=44&&box.height>=40,'Compact header action '+id);assert.ok(await page.locator(id).getAttribute('aria-label'));}
   const statusPositions=await page.evaluate(()=>[...document.querySelectorAll('#workspaceMode,#notice')].map(e=>e.getBoundingClientRect().top));
   assert.ok(Math.abs(statusPositions[0]-statusPositions[1])<=4,'Unified desktop status row');
@@ -101,7 +103,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   await eventually(page,()=>document.body.classList.contains('manage-active'));
   assert.ok(await page.locator('#view [data-edit]:visible').count()>0);
   assert.equal(await page.locator('#manageIcon svg').count(),1);
-  assert.ok((await page.locator('#workspaceMode').textContent()).includes('Editing enabled'));
+  assert.equal((await page.locator('#workspaceMode').textContent()).trim(),'Manage mode');
+  assert.equal(await page.locator('#workspaceMode').getAttribute('aria-label'),'Manage mode · Editing enabled');
   assert.equal(mockGranted,true);
   await page.evaluate(()=>api('',{method:'POST',body:'{}'}));
   assert.equal(mockWrites,1);

@@ -58,7 +58,10 @@ function paintManagement(){
  $('#manageWorkspace').setAttribute('aria-pressed',String(active));
  $('#manageLabel').textContent=active?'Lock':'Manage';
  $('#manageIcon').innerHTML=workspaceIcon(active?'unlock':'lock');
- $('#workspaceMode').innerHTML=workspaceIcon(active?'unlock':'lock')+'<span>'+(active?'Manage mode · Editing enabled':'View mode · Editing locked')+'</span>';
+ const mode=$('#workspaceMode');
+ mode.innerHTML=workspaceIcon(active?'unlock':'shield')+'<span>'+(active?'Manage mode':'View mode')+'</span>';
+ mode.setAttribute('title',active?'Editing enabled':'Editing locked');
+ mode.setAttribute('aria-label',active?'Manage mode · Editing enabled':'View mode · Editing locked');
 }
 async function revokeManagement(t){
  if(!t)return;

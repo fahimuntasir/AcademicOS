@@ -448,3 +448,9 @@ main>.workspace-header{align-items:center;gap:12px;margin-bottom:9px}
 .overview-date-item .workspace-icon{width:15px;height:15px;flex:0 0 15px}
 @media(max-width:960px),(pointer:coarse){.workspace-header .header-actions #theme,.workspace-header .header-actions #syncNow{width:44px;height:44px;min-height:44px}.workspace-header .header-actions button{min-height:44px}}
 @media(max-width:480px){main>.workspace-header{gap:9px}.workspace-header .header-actions{gap:6px}.workspace-statusline{font-size:11px;column-gap:7px;padding-bottom:10px;margin-bottom:11px}.workspace-statusline #workspaceMode,.workspace-statusline #notice,.workspace-statusline #notice.notice-synced{font-size:11px}.overview-page .overview-date-line{font-size:11px;gap:6px 10px}.overview-date-item{gap:5px}}
+
+/* Quiet title and workspace state, consistent with the compact header reference. */
+.workspace-header h1{font-size:clamp(24px,2.1vw,30px);font-weight:700;letter-spacing:-.65px;line-height:1.2}
+.workspace-statusline #workspaceMode{font-weight:550;gap:7px}
+.workspace-statusline #workspaceMode .workspace-icon{width:13px;height:13px;flex:0 0 13px}
+.workspace-statusline{column-gap:8px}
