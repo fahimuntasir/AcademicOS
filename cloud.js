@@ -57,8 +57,8 @@ function paintManagement(){
  document.body.classList.toggle('manage-active',active);
  $('#manageWorkspace').setAttribute('aria-pressed',String(active));
  $('#manageLabel').textContent=active?'Lock':'Manage';
- $('#manageIcon').textContent=active?'🔓':'🔒';
- $('#workspaceMode').textContent=active?'Manage mode · Editing enabled':'View mode · Editing locked';
+ $('#manageIcon').innerHTML=workspaceIcon(active?'unlock':'lock');
+ $('#workspaceMode').innerHTML=workspaceIcon(active?'unlock':'lock')+'<span>'+(active?'Manage mode · Editing enabled':'View mode · Editing locked')+'</span>';
 }
 async function revokeManagement(t){
  if(!t)return;

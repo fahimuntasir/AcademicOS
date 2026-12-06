@@ -426,3 +426,25 @@ html.theme-dark,body.dark{--status-complete:#82c9a8;--status-pending:#d8b67d;--s
 #sidebar #logout:hover:not(:disabled){background:#ffffff0b;border-color:transparent;color:#fff}
 #sidebar #logout:focus-visible{outline:2px solid #8ba5ff;outline-offset:2px}
 @media(max-width:960px),(pointer:coarse){#sidebar #logout{min-height:44px;padding:9px 12px}}
+
+/* Compact workspace header; the security state remains explicit. */
+main>.workspace-header{align-items:center;gap:12px;margin-bottom:9px}
+.workspace-header h1{text-shadow:none}
+.workspace-header .header-actions{display:flex;align-items:center;gap:8px;width:auto;max-width:100%}
+.workspace-header .header-actions button{border-radius:9px;min-height:40px;gap:7px}
+.workspace-header .header-actions #theme,.workspace-header .header-actions #syncNow{position:relative;width:40px;height:40px;min-height:40px;padding:0}
+.workspace-header .header-actions #theme .action-label,.workspace-header .header-actions #syncNow .action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace-header #manageWorkspace{padding:9px 14px;font-size:13px}
+#manageIcon{display:inline-flex;align-items:center}
+.workspace-header #manageIcon .workspace-icon{width:16px;height:16px}
+.workspace-statusline{display:flex;align-items:center;flex-wrap:wrap;column-gap:11px;row-gap:5px;border-bottom:1px solid var(--line);padding:0 0 13px;margin:0 0 14px;min-width:0;font-size:12px}
+.workspace-statusline #workspaceMode{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;line-height:1.45}
+.workspace-statusline #workspaceMode .workspace-icon{width:14px;height:14px;flex:0 0 14px}
+.workspace-status-separator{color:var(--muted)}
+.workspace-statusline #notice{margin:0;padding:0;border:0;background:transparent;font-size:12px;line-height:1.45;min-width:0}
+.workspace-statusline #notice.notice-synced{display:flex;gap:6px;margin:0;padding:0;font-size:12px}
+.overview-page .overview-date-line{align-items:center;gap:8px 16px;line-height:1.5}
+.overview-date-item{display:inline-flex;align-items:center;gap:7px}
+.overview-date-item .workspace-icon{width:15px;height:15px;flex:0 0 15px}
+@media(max-width:960px),(pointer:coarse){.workspace-header .header-actions #theme,.workspace-header .header-actions #syncNow{width:44px;height:44px;min-height:44px}.workspace-header .header-actions button{min-height:44px}}
+@media(max-width:480px){main>.workspace-header{gap:9px}.workspace-header .header-actions{gap:6px}.workspace-statusline{font-size:11px;column-gap:7px;padding-bottom:10px;margin-bottom:11px}.workspace-statusline #workspaceMode,.workspace-statusline #notice,.workspace-statusline #notice.notice-synced{font-size:11px}.overview-page .overview-date-line{font-size:11px;gap:6px 10px}.overview-date-item{gap:5px}}
