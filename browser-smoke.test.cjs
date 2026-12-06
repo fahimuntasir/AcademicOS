@@ -74,7 +74,9 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   assert.ok(Math.abs(statusPositions[0]-statusPositions[1])<=4,'Unified desktop status row');
   console.log('Workspace header layout passed.');
   const routes=['dashboard','profile','postgraduate','undergraduate','awards','research','routine','calendar','tasks','settings'];
-  for(const [width,height] of [[320,700],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[844,390]]){
+  for(const theme of ['light','dark']){
+   await page.evaluate(t=>applyTheme(t),theme);
+  for(const [width,height] of [[320,700],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440],[844,390]]){
    await page.setViewportSize({width,height});
    for(const route of routes){
     await page.evaluate(r=>{location.hash=r},route);
@@ -84,8 +86,25 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
     assert.equal(overflow,false,'Horizontal page overflow: '+width+'x'+height+' '+route);
    }
-   console.log('Viewport passed '+width+'x'+height);
+   // Fixed synthetic date ensures upcoming cards exist independently of the CI clock.
+   const layout=await page.evaluate(()=>{
+    const view=document.querySelector('#view'),saved=view.innerHTML;
+    view.innerHTML=dashboard(new Date('2026-12-06T12:00:00+08:00'));
+    const grid=view.querySelector('.balanced-layout'),columns=[...grid.children],rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,b:r.bottom}};
+    const result={columns:columns.map(rect),groups:columns.map(c=>[...c.querySelectorAll('.panelhead h2')].map(h=>h.textContent)),overflow:document.documentElement.scrollWidth>innerWidth+2,innerOverflow:[...grid.querySelectorAll('.overview-panel')].some(p=>p.scrollWidth>p.clientWidth+2)};
+    view.innerHTML=saved;return result;
+   });
+   assert.equal(layout.columns.length,2,'Both overview columns populated');
+   assert.ok(layout.groups[0].includes('Current coursework')&&layout.groups[0].includes('Other deadlines & events'),'Coursework and deadlines grouped');
+   assert.ok(layout.groups[1].includes('Upcoming examinations'),'Exams in schedule column');
+   assert.equal(layout.overflow,false,'Overview horizontal overflow');
+   assert.equal(layout.innerOverflow,false,'Overview card overflow');
+   if(width>=1240){assert.ok(layout.columns[1].x>layout.columns[0].x&&Math.abs(layout.columns[0].y-layout.columns[1].y)<2,'Desktop columns aligned');assert.ok(Math.abs(layout.columns[0].w-layout.columns[1].w)<2,'Equal column widths');}
+   else{assert.ok(Math.abs(layout.columns[0].x-layout.columns[1].x)<2&&layout.columns[1].y>=layout.columns[0].b,'Stacked narrow layout');}
+   console.log('Viewport passed '+width+'x'+height+' '+theme);
   }
+  }
+  await page.evaluate(()=>applyTheme('light'));
   await page.setViewportSize({width:390,height:844});
   await page.locator('#menuToggle').click();
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'true');

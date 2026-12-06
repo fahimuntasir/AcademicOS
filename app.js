@@ -171,10 +171,20 @@ function overviewOtherSchedule(clock,exams,b=semesterBounds()){
  }).join('');
  return overviewPanel('Other deadlines & events',body,'','','overview-agenda overview-exam-panel');
 }
+// Keep coursework and its deadlines together; never render a vacant column.
+function overviewBalancedColumns(coursework,routine,examination,other){
+ let left=[coursework,other].filter(Boolean),right=[routine,examination].filter(Boolean);
+ if(!coursework&&routine){left=[routine,other].filter(Boolean);right=[examination].filter(Boolean);}
+ if(!left.length){left=right;right=[];}
+ if(!right.length&&left.length>1)right=[left.pop()];
+ if(!left.length)return '';
+ const column=panels=>'<div class="overview-column">'+panels.join('')+'</div>';
+ return '<div class="overview-secondary balanced-layout '+(right.length?'two-panels':'one-panel')+'">'+column(left)+(right.length?column(right):'')+'</div>';
+}
 function dashboard(now=new Date()){
  const clock=overviewClock(now),degree=data.degrees.find(r=>r.level==='Postgraduate'&&r.status==='Ongoing'),bounds=semesterBounds(),pg=data.courses.filter(c=>c.degree==='Postgraduate'),research=primaryResearchRecord(),exams=overviewExams(clock);
- const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock,bounds),other=overviewOtherSchedule(clock,exams,bounds),schedule=routine+examination+other;
- return '<div class="overview-page research-first"><div class="overview-date-line"><span class="overview-date-item">'+workspaceIcon('date')+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span><span class="overview-date-item">'+workspaceIcon('clock')+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+((coursework||schedule)?'<div class="overview-secondary '+(coursework&&schedule?'two-panels':'one-panel')+'">'+(coursework?'<div class="overview-column">'+coursework+'</div>':'')+(schedule?'<div class="overview-column">'+schedule+'</div>':'')+'</div>':'')+'</div>';
+ const primary=overviewResearch(research,degree),coursework=overviewCoursework(clock,degree,bounds,pg),routine=overviewRoutine(clock,bounds),examination=overviewExamPanel(exams,clock,bounds),other=overviewOtherSchedule(clock,exams,bounds);
+ return '<div class="overview-page research-first"><div class="overview-date-line"><span class="overview-date-item">'+workspaceIcon('date')+esc(dateLabel(clock.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span><span class="overview-date-item">'+workspaceIcon('clock')+esc(clock.time)+' · China time</span></div>'+overviewIdentity(clock,degree,bounds)+primary+overviewBalancedColumns(coursework,routine,examination,other)+'</div>';
 }
 function table(k){
  const fs=schemas[k];let rows=[...data[k]];if(k==='calendar'||k==='tasks')rows.sort((a,b)=>a.date.localeCompare(b.date));
