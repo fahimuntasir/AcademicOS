@@ -341,3 +341,33 @@ main,#view,.profile-page,.overview-page,.overview-secondary,.overview-column{min
 }
 @media(max-width:360px){.overview-period-grid>div{padding:9px}.overview-period-grid strong{font-size:20px}.overview-period-grid span{font-size:10px}.record-grid{grid-template-columns:minmax(0,1fr)}.calendar-stats .stat{padding:11px}.calendar-stats .stat strong{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+/* Research workspace: use existing records, hide unused sections. */
+.research-workspace{display:grid;gap:16px;min-width:0}
+.research-section,.research-empty-guide{margin:0}
+.research-section-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.research-section-head>div{min-width:0}
+.research-section-head h2{margin-bottom:4px}
+.research-section-head .overview-symbol{width:38px;height:38px;flex-shrink:0}
+.research-record{border-top:1px solid var(--line);padding:17px 0;min-width:0}
+.research-record:last-child{padding-bottom:0}
+.research-record-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.research-record-head>div{min-width:0}
+.research-record-head h3{font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.research-record-head p{margin-top:5px}
+.research-record-head .tag{white-space:normal;flex-shrink:0;max-width:45%}
+.research-done{color:var(--green)}
+.research-overdue{color:#a75a08}.theme-dark .research-overdue{color:#ffbf75}
+.research-progress{margin-top:14px;max-width:560px}
+.research-progress>div:first-child{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.research-progress strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.research-notes{margin-top:14px;padding:12px;background:var(--bg);border-radius:9px;overflow-wrap:anywhere}
+.research-notes p{font-size:13px;line-height:1.6;margin-top:5px;white-space:pre-wrap}
+.research-record-actions{justify-content:flex-end;margin-top:14px}
+.research-thesis-heading{display:grid;gap:5px;padding:12px 0 15px}
+.research-fallback{padding-bottom:12px}
+.research-empty-guide h2{font-size:16px;margin-bottom:6px}
+.research-type-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.research-type-list span{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px}
+.research-type-list svg{width:16px;height:16px}
+@media(max-width:650px){.research-workspace{gap:12px}.research-section-head{gap:9px}.research-section-head h2{font-size:17px}.research-record-head h3{font-size:15px}.research-record-actions button{min-height:44px}.research-record .record-grid{gap:12px}.research-section-head .muted{font-size:12px}}
