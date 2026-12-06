@@ -20,7 +20,8 @@ node workspace.test.js
 
 ## Live verification — pending
 
-- [ ] Confirm Cloudflare deployment is serving v0.9.0.
+- [x] Cloudflare Pages reported successful deployment of v0.9.0 commit 5dfebd5 (GitHub check).
+- [ ] Independently confirm the official production URL serves the expected version.
 - [ ] Export and privately retain a backup; verify import using a separate test account.
 - [ ] Verify actual owner-only RLS CRUD and denial of cross-account/anonymous access; confirm signups are disabled.
 - [ ] Test sign-in with and without Remember me; refresh, sign-out, cross-tab sign-out, expiry and recovery.
@@ -33,3 +34,6 @@ node workspace.test.js
 - [ ] Resolve or explicitly accept public static profile photograph exposure; removal from the current tree does not erase prior Git history or cached copies.
 
 The source checks do not verify the production database, real-device layout, or deployed HTTP response. Installation depends on browser support. AcademicOS requires network access; no offline writes or private-record service worker cache.
+
+## Additional automated verification
+- [ ] Confirm the Release checks workflow passes the synthetic Chromium browser smoke test. This is separate from physical-device and production checks.

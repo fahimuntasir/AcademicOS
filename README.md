@@ -39,3 +39,6 @@ The same AcademicOS monogram is used for sign-in, session restoration, navigatio
 
 ## Release candidate (v0.9.0)
 Calendar dates must be real dates between 1900 and 2100. Numeric import values reject boolean, array, object, empty-whitespace and nondecimal input; valid decimal strings remain compatible. Degree semester counts must be integers and the current semester may not exceed the total. Invalid existing records may need correction before loading a complete workspace. See RELEASE_CHECKLIST.md for source checks and outstanding live acceptance tests. This version is not a confirmed v1.0.0 release.
+
+## Automated browser acceptance checks
+A GitHub Actions release-check workflow runs the existing tests and a Chromium smoke test using synthetic records and intercepted network requests. It tests page-width overflow across ten viewport/orientation combinations and basic navigation, theme and sign-out behavior. It does not contact the live database or prove real-device compatibility. Review the Actions result before claiming success.
