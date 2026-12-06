@@ -55,6 +55,15 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   await page.locator('#loginPassword').fill('synthetic-password');
   await page.locator('#loginButton').click();
   await eventually(page,()=>!document.body.classList.contains('signed-out'));
+  await page.setViewportSize({width:1366,height:768});
+  const signOutStyle=await page.locator('#logout').evaluate(el=>{const s=getComputedStyle(el);return {width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,fontSize:s.fontSize,border:s.borderTopColor,background:s.backgroundColor,iconWidth:el.querySelector('svg').getBoundingClientRect().width}});
+  assert.ok(signOutStyle.width<140,'Compact desktop sign-out width');
+  assert.ok(signOutStyle.height>=34&&signOutStyle.height<=40,'Compact desktop sign-out height');
+  assert.equal(signOutStyle.fontSize,'12px');
+  assert.equal(signOutStyle.border,'rgba(0, 0, 0, 0)');
+  assert.equal(signOutStyle.background,'rgba(0, 0, 0, 0)');
+  assert.equal(signOutStyle.iconWidth,15);
+  console.log('Compact desktop sign-out computed styles passed.');
   const routes=['dashboard','profile','postgraduate','undergraduate','awards','research','routine','calendar','tasks','settings'];
   for(const [width,height] of [[320,700],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[844,390]]){
    await page.setViewportSize({width,height});
@@ -71,6 +80,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   await page.setViewportSize({width:390,height:844});
   await page.locator('#menuToggle').click();
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'true');
+  assert.ok(await page.locator('#logout').evaluate(el=>el.getBoundingClientRect().height>=44),'Mobile sign-out touch target');
   await page.locator('#nav a[href="#profile"]').click();
   await eventually(page,()=>location.hash==='#profile'&&!document.body.classList.contains('drawer-open'));
   assert.equal(await page.evaluate(async()=>{try{await api('',{method:'POST',body:'{}'});return false}catch{return true}}),true);

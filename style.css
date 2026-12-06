@@ -421,8 +421,8 @@ html.theme-dark,body.dark{--status-complete:#82c9a8;--status-pending:#d8b67d;--s
 .degree-course-context .record-status{font-size:11px}
 
 /* Quiet sidebar sign-out; preserve keyboard focus and mobile touch targets. */
-#sidebar .side-logout{width:auto;align-self:flex-start;gap:7px;min-height:34px;padding:6px 9px;border:1px solid transparent;background:transparent;color:var(--sideink);font-size:12px;font-weight:550;border-radius:7px}
-#sidebar .side-logout svg{width:15px;height:15px;flex-shrink:0}
-#sidebar .side-logout:hover:not(:disabled){background:#ffffff0b;border-color:transparent;color:#fff}
-#sidebar .side-logout:focus-visible{outline:2px solid #8ba5ff;outline-offset:2px}
-@media(max-width:960px),(pointer:coarse){#sidebar .side-logout{min-height:44px;padding:9px 12px}}
+#sidebar #logout{width:auto;align-self:flex-start;gap:7px;min-height:34px;padding:6px 9px;border:1px solid transparent;background:transparent;color:var(--sideink);font-size:12px;font-weight:550;border-radius:7px}
+#sidebar #logout svg{width:15px;height:15px;flex:0 0 15px}
+#sidebar #logout:hover:not(:disabled){background:#ffffff0b;border-color:transparent;color:#fff}
+#sidebar #logout:focus-visible{outline:2px solid #8ba5ff;outline-offset:2px}
+@media(max-width:960px),(pointer:coarse){#sidebar #logout{min-height:44px;padding:9px 12px}}
