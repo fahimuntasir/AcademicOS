@@ -48,13 +48,99 @@ async function token(){
  })()).finally(()=>refreshPromise=null);}
  return refreshPromise;
 }
-async function api(query='',opts={}){return request('/rest/v1/academic_records?'+query,opts,await token());}
+
+const MANAGE_IDLE=300000;
+let management=null,manageAttempt=0,manageBusy=false,manageTouchBusy=false;
+const manageRpc=(name,body,t)=>request('/rest/v1/rpc/academicos_manage_'+name,{method:'POST',body:JSON.stringify(body||{})},t);
+function paintManagement(){
+ const active=!!management;
+ document.body.classList.toggle('manage-active',active);
+ $('#manageWorkspace').setAttribute('aria-pressed',String(active));
+ $('#manageLabel').textContent=active?'Lock':'Manage';
+ $('#manageIcon').textContent=active?'🔓':'🔒';
+ $('#workspaceMode').textContent=active?'Manage mode · Editing enabled':'View mode · Editing locked';
+}
+async function revokeManagement(t){
+ if(!t)return;
+ try{await manageRpc('lock',{},t);}catch{}
+ try{await request('/auth/v1/logout?scope=local',{method:'POST'},t);}catch{}
+}
+function endManagement(){
+ manageAttempt++;const old=management;management=null;manageTouchBusy=false;
+ if($('#manageDialog').open)$('#manageDialog').close();
+ $('#managePassword').value='';$('#manageMessage').textContent='';
+ if($('#editor').open)$('#editor').close();editing=null;
+ paintManagement();
+ if(old)void revokeManagement(old.token);
+}
+function canManage(){
+ if(!management||!session||management.user!==session.user.id)return false;
+ const now=Date.now();
+ if(now>=management.deadline||now>=management.tokenUntil||now>=management.serverUntil){endManagement();return false;}
+ return true;
+}
+function requireManage(){if(!canManage())throw Error('Workspace locked. Verify your password with Manage before modifying records.');return management;}
+$('#manageWorkspace').onclick=()=>{
+ if(!session||busy||manageBusy)return;
+ if(canManage()){endManagement();return;}
+ $('#managePassword').value='';$('#manageMessage').textContent='';$('#manageDialog').showModal();
+};
+$('#manageCancel').onclick=()=>{manageAttempt++;$('#manageDialog').close();$('#managePassword').value='';};
+$('#manageDialog').addEventListener('cancel',()=>{manageAttempt++;$('#managePassword').value='';});
+$('#manageForm').onsubmit=async e=>{
+ e.preventDefault();if(!session||manageBusy||busy)return;
+ const password=$('#managePassword').value,email=session.user.email,who=session.user.id,attempt=++manageAttempt;
+ $('#managePassword').value='';manageBusy=true;$('#manageSubmit').disabled=true;$('#manageMessage').textContent='Verifying…';
+ let fresh=null,activated=false;
+ try{
+  if(!email)throw Error('Sign out and sign in again before unlocking.');
+  const challenge=await manageRpc('begin',{},await token());
+  if(typeof challenge!=='string'||!challenge)throw Error('Management protection is not configured.');
+  if(attempt!==manageAttempt||session?.user.id!==who)return;
+  fresh=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+  if(!fresh?.access_token||fresh.user?.id!==who)throw Error('Password verification failed.');
+  if(attempt!==manageAttempt||session?.user.id!==who)return;
+  const started=Date.now();
+  if(await manageRpc('unlock',{challenge_id:challenge},fresh.access_token)!==true)throw Error('Management session was not authorized. Retry with your password.');
+  if(attempt!==manageAttempt||session?.user.id!==who)return;
+  const now=Date.now();
+  management={token:fresh.access_token,user:who,deadline:now+MANAGE_IDLE,serverUntil:started+MANAGE_IDLE-2000,tokenUntil:started+Number(fresh.expires_in||3600)*1000-30000,lastTouch:now,lastActivity:now};
+  activated=true;$('#manageDialog').close();$('#manageMessage').textContent='';paintManagement();
+ }catch(err){if(attempt===manageAttempt)$('#manageMessage').textContent=err.status===404?'Management protection is not installed in Supabase. Contact the project owner.':(err.message||'Could not unlock.');}
+ finally{if(fresh?.access_token&&!activated)void revokeManagement(fresh.access_token);manageBusy=false;$('#manageSubmit').disabled=false;}
+};
+function managementActivity(e){
+ if(!e.isTrusted||!canManage())return;
+ management.lastActivity=Date.now();management.deadline=management.lastActivity+MANAGE_IDLE;
+}
+async function managementTick(){
+ if(!canManage()||manageTouchBusy)return;
+ const m=management,now=Date.now();
+ if(m.lastActivity<=m.lastTouch||now-m.lastTouch<20000)return;
+ manageTouchBusy=true;
+ try{if(await manageRpc('touch',{},m.token)!==true)throw Error('Management session expired');if(management===m){m.lastTouch=now;m.serverUntil=now+MANAGE_IDLE-2000;}}
+ catch{if(management===m)endManagement();}
+ finally{manageTouchBusy=false;}
+}
+for(const type of ['pointerdown','keydown','input','wheel'])document.addEventListener(type,managementActivity,{capture:true,passive:true});
+setInterval(managementTick,5000);
+window.addEventListener('focus',managementTick);
+document.addEventListener('visibilitychange',managementTick);
+
+async function api(query='',opts={}){
+ const method=(opts.method||'GET').toUpperCase();
+ if(method==='GET'||method==='HEAD')return request('/rest/v1/academic_records?'+query,opts,await token());
+ const m=requireManage();
+ try{return await request('/rest/v1/academic_records?'+query,opts,m.token);}
+ catch(e){if(e.status===401||e.status===403){endManagement();throw Error('Write permission expired or denied. Unlock again.');}throw e;}
+}
+
 const filter=(k,id,v)=>new URLSearchParams({user_id:'eq.'+session.user.id,collection:'eq.'+k,record_id:'eq.'+id,...(v?{updated_at:'eq.'+v}:{})}).toString();
 function row(k,r){return {user_id:session.user.id,collection:k,record_id:r.id,payload:r};}
 function download(o,name){const u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){$('#authMessage').textContent='No previous local records on this device.';return;}download(validate(JSON.parse(raw)),'academicos-local-backup.json');$('#authMessage').textContent='Backup exported. Import it from Settings after signing in.';}catch(e){$('#authMessage').textContent='Could not export: '+e.message;}};
 function lock(){
- session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsMetric='gpa';
+ endManagement();session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsMetric='gpa';
  if($('#editor').open)$('#editor').close();
  $('#view').replaceChildren();$('#nav').replaceChildren();renderedPage='';renderedMarkup=null;lastClockMinute='';lastSyncAttempt=0;syncFailures=0;$('#loginPassword').value='';
  applyTheme(data.theme);document.body.classList.add('signed-out');setDrawer(false);
@@ -91,9 +177,9 @@ $('#loginForm').onsubmit=async e=>{
  }catch(e){const id=rememberedId;if(id)try{await authLock(()=>forget(id));}catch{}lock();$('#authMessage').textContent=e.message||'Sign-in failed';}
  finally{busy=false;$('#loginButton').disabled=false;}
 };
-$('#logout').onclick=async()=>{if(busy)return;busy=true;const id=rememberedId;let revoked=true;try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST'},await token());}catch{revoked=false;}finally{if(id)try{await authLock(()=>forget(id));}catch{revoked=false;}lock();busy=false;$('#authMessage').textContent=revoked?'Signed out.':'Signed out locally. Server logout could not be confirmed.';}};
+$('#logout').onclick=async()=>{if(busy)return;endManagement();busy=true;const id=rememberedId;let revoked=true;try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST'},await token());}catch{revoked=false;}finally{if(id)try{await authLock(()=>forget(id));}catch{revoked=false;}lock();busy=false;$('#authMessage').textContent=revoked?'Signed out.':'Signed out locally. Server logout could not be confirmed.';}};
 $('#syncNow').onclick=()=>run(load);
-$('#add').onclick=()=>{if(!busy&&session)openEditor(singular[page]?page:'courses');};
+$('#add').onclick=()=>{if(!busy&&session&&canManage())openEditor(singular[page]?page:'courses');};
 $('#close').onclick=$('#cancel').onclick=()=>$('#editor').close();
 $('#theme').onclick=()=>{if(session)saveTheme(data.theme==='dark'?'light':'dark');};
 function checkRecord(k,r){const d=blank();d[k]=[r];return validate(d)[k][0];}
@@ -104,7 +190,7 @@ async function write(k,r,id,v){
  if(!Array.isArray(result)||result.length!==1)throw Error('Record changed on another device. Sync and reopen it before editing.');
 }
 $('#entry').onsubmit=e=>{
- e.preventDefault();if(!editing||busy||!session)return;
+ e.preventDefault();if(!editing||busy||!session||!canManage())return;
  const {k,id,version}=editing;let r={id:id||uid()};
  for(const [key,,type] of schemas[k]){let a=$('#f-'+key).value.trim();r[key]=type==='number'&&a!==''?Number(a):a;}
  try{if(k==='courses'&&!degrees.includes(r.degree))throw Error('Select Postgraduate or Undergraduate.');r=checkRecord(k,r);}catch(err){fail(err);return;}
@@ -155,15 +241,16 @@ $('#view').addEventListener('click',e=>{
  if(b.dataset.routineMode||b.dataset.routineDate||b.dataset.routineNav||b.dataset.routineWeek){routineAction(b);return;}
  if(b.dataset.analyticsMetric){analyticsAction(b);return;}
  if(b.dataset.semesterAction){setSemesters($('#view'),b.dataset.semesterAction==='expand');return;}
- if(b.dataset.action==='import'){if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
+ if(b.dataset.action==='import'){if(!canManage())return;if(importPending){toast('An import is already in progress.');return;}$('#importFile').click();return;}
  if(busy||importPending)return;
  const {edit,delete:del,id,action,new:newKind}=b.dataset;
+ if((edit||del||newKind||['demo','clear'].includes(action))&&!canManage())return;
  if(newKind&&collections.includes(newKind))openEditor(newKind);
  if(edit)openEditor(edit,id);
- if(del&&confirm('Delete this record from all devices?'))run(async()=>{await remove(del,id,versions.get(del+'|'+id));toast('Deleted from cloud');await load();});
+ if(del&&collections.includes(del)&&confirm('Delete '+(data[del].find(r=>r.id===id)?.name||'this record')+' from all devices?'))run(async()=>{await remove(del,id,versions.get(del+'|'+id));toast('Deleted from cloud');await load();});
  if(action==='export')download(data,'academicos-cloud-backup.json');
  if(action==='demo'&&confirm('Add fictional sample records to your existing cloud workspace?'))run(()=>merge(demo()));
- if(action==='clear'&&confirm('Delete every currently loaded record from your cloud workspace? Export a backup first.')){
+ if(action==='clear'&&prompt('This permanently deletes all currently loaded cloud records. Export a backup first. Type DELETE ALL to proceed.')==='DELETE ALL'&&canManage()){
   const targets=collections.flatMap(k=>data[k].map(r=>[k,r.id,versions.get(k+'|'+r.id)]));
   run(async()=>{let count=0;try{for(const [k,id,v] of targets){await remove(k,id,v);count++;}}catch(e){await load();throw Error('Deleted '+count+' records before stopping: '+e.message);}await load();toast('Cloud records cleared');});
  }
@@ -171,7 +258,7 @@ $('#view').addEventListener('click',e=>{
 $('#view').addEventListener('change',e=>{if(session&&e.target.id==='routineDatePicker'&&validDate(e.target.value)){routineDate=e.target.value;render();}});
 $('#importFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
- if(!session){toast('Sign in before importing.');return;}
+ if(!session||!canManage()){toast('Unlock workspace before importing.');return;}
  if(importPending){toast('An import is already in progress.');return;}
  const who=session.user.id;importPending=true;
  try{
@@ -183,7 +270,7 @@ $('#importFile').onchange=async e=>{
   const until=Date.now()+45000;
   while(busy&&session?.user.id===who&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,150));
   if(!session||session.user.id!==who)throw Error('Account changed. Sign in and select the file again.');
-  if(busy)throw Error('Cloud sync is still busy. Try importing again.');
+  if(busy)throw Error('Cloud sync is still busy. Try importing again.');requireManage();
   if(isUpdate){const plans=planRecordUpdates(input);if(!plans.length){toast('All updates are already applied.');return;}if(confirm('Update '+plans.length+' existing records? Only the listed academic record fields will change:\n'+plans.map(p=>p.name+' — '+p.fields.join(', ')).join('\n')))await run(()=>applyRecordUpdates(input));return;}
   if(!confirm('Import '+count+' academic records into this account? Existing record IDs will not be overwritten.'))return;
   await run(async()=>{status('Importing '+count+' academic records…');await merge(next);});
@@ -231,7 +318,7 @@ document.querySelectorAll('.home-link').forEach(link=>link.addEventListener('cli
 window.addEventListener('hashchange',()=>{if(session){setDrawer(false);render();}});
 // Read-only background synchronization; do not interrupt an active editor/import.
 function autoSyncAllowed(){
- return !!session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open&&!document.body.classList.contains('drawer-open')&&!document.body.classList.contains('signed-out')&&!document.documentElement.classList.contains('restoring-session')&&!$('#view').contains(document.activeElement)&&!$('#nav').contains(document.activeElement);
+ return !!session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open&&!$('#manageDialog').open&&!manageBusy&&!document.body.classList.contains('drawer-open')&&!document.body.classList.contains('signed-out')&&!document.documentElement.classList.contains('restoring-session')&&!$('#view').contains(document.activeElement)&&!$('#nav').contains(document.activeElement);
 }
 function refreshAcademicClock(){
  if(!autoSyncAllowed())return;

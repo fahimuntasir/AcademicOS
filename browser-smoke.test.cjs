@@ -14,6 +14,7 @@ async function eventually(page,predicate,arg){
 }
 const origin = 'https://academicos-101.pages.dev';
 const user = '00000000-0000-4000-8000-000000000001';
+let mockGranted=false, mockPasswordCalls=0, mockWrites=0;
 const rows = [
  ['profile',{id:'p',name:'Example Student',chineseName:'测试',nationality:'Example'}],
  ['degrees',{id:'d',name:'Master of Engineering',level:'Postgraduate',university:'Example University',status:'Ongoing',currentTerm:1,semesters:4,termStart:'2026-08-24',termWeeks:21}],
@@ -39,7 +40,9 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
    if(u.hostname==='gqlmlxjfkredszlekqrg.supabase.co'){
     const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(u.pathname==='/auth/v1/token')return route.fulfill({headers,json:{access_token:'synthetic-token',refresh_token:'synthetic-refresh',expires_in:3600,user:{id:user}}});
+    if(u.pathname==='/auth/v1/token'){const body=route.request().postDataJSON();if(body.password!=='synthetic-password')return route.fulfill({status:400,headers,json:{message:'Invalid login credentials'}});mockPasswordCalls++;return route.fulfill({headers,json:{access_token:mockPasswordCalls===1?'synthetic-token':'synthetic-manage-token',refresh_token:'synthetic-refresh',expires_in:3600,user:{id:user,email:'example@example.test'}}});}
+    if(u.pathname.startsWith('/rest/v1/rpc/academicos_manage_')){const auth=route.request().headers().authorization;const action=u.pathname.split('_').pop();if(action==='begin'&&auth==='Bearer synthetic-token')return route.fulfill({headers,json:'00000000-0000-4000-8000-000000000002'});if(auth==='Bearer synthetic-manage-token'){if(action==='unlock')mockGranted=true;if(action==='lock')mockGranted=false;return route.fulfill({headers,json:action==='lock'||mockGranted});}return route.fulfill({status:403,headers,json:{message:'Denied'}});}
+    if(u.pathname==='/rest/v1/academic_records'&&route.request().method()!=='GET'){if(!mockGranted||route.request().headers().authorization!=='Bearer synthetic-manage-token')return route.fulfill({status:403,headers,json:{message:'Denied'}});mockWrites++;return route.fulfill({headers,json:[{}]});}
     if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204,headers});
     if(u.pathname==='/rest/v1/academic_records'&&route.request().method()==='GET')return route.fulfill({headers,json:rows});
    }
@@ -58,6 +61,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
    for(const route of routes){
     await page.evaluate(r=>{location.hash=r},route);
     await eventually(page,r=>document.querySelector('#nav a[aria-current="page"]')?.getAttribute('href')==='#'+r,route);
+    assert.equal(await page.locator('#view :is([data-edit],[data-delete],[data-new],[data-action="import"],[data-action="demo"],[data-action="clear"]):visible').count(),0,'Locked controls '+route);
+    assert.equal(await page.locator('#add').isVisible(),false);
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
     assert.equal(overflow,false,'Horizontal page overflow: '+width+'x'+height+' '+route);
    }
@@ -68,6 +73,27 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'true');
   await page.locator('#nav a[href="#profile"]').click();
   await eventually(page,()=>location.hash==='#profile'&&!document.body.classList.contains('drawer-open'));
+  assert.equal(await page.evaluate(async()=>{try{await api('',{method:'POST',body:'{}'});return false}catch{return true}}),true);
+  await page.locator('#manageWorkspace').click();
+  await page.locator('#managePassword').fill('wrong-password');
+  await page.locator('#manageSubmit').click();
+  await eventually(page,()=>document.querySelector('#manageMessage').textContent.includes('Invalid login'));
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('manage-active')),false);
+  await page.locator('#managePassword').fill('synthetic-password');
+  await page.locator('#manageSubmit').click();
+  await eventually(page,()=>document.body.classList.contains('manage-active'));
+  assert.ok(await page.locator('#view [data-edit]:visible').count()>0);
+  assert.equal(mockGranted,true);
+  await page.evaluate(()=>api('',{method:'POST',body:'{}'}));
+  assert.equal(mockWrites,1);
+  await page.locator('#manageWorkspace').click();
+  await eventually(page,()=>!document.body.classList.contains('manage-active'));
+  assert.equal(await page.locator('#view [data-edit]:visible').count(),0);
+  for(let i=0;i<30&&mockGranted;i++)await delay(100);
+  assert.equal(mockGranted,false);
+  assert.equal(await page.evaluate(async()=>{try{await api('',{method:'DELETE'});return false}catch{return true}}),true);
+  assert.equal(mockWrites,1);
+  console.log('Protected workspace mock unlock, write gate and lock passed.');
   await page.locator('#theme').click();
   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('theme-dark')),true);
   await page.locator('.mobile-brand').click();
