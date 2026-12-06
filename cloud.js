@@ -11,7 +11,7 @@ function persist(r){localStorage.setItem(REMEMBER_KEY,JSON.stringify(r));}
 function forget(id){if(canRemember&&(!id||saved()?.id===id))localStorage.removeItem(REMEMBER_KEY);}
 const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
-let importPending=false;
+let importPending=false,lastSyncAttempt=0,lastClockMinute='';
 const collections=Object.keys(schemas);
 const status=m=>{const el=$('#notice');el.textContent=m;el.classList.toggle('notice-synced',m.startsWith('Synced '));};
 const fail=e=>toast(e.message||'Cloud operation failed');
@@ -60,7 +60,7 @@ function lock(){
  applyTheme(data.theme);document.body.classList.add('signed-out');setDrawer(false);
 }
 async function load(){
- const next=blank();next.theme=data.theme;const map=new Map();const who=session.user.id;
+ lastSyncAttempt=Date.now();const next=blank();next.theme=data.theme;const map=new Map();const who=session.user.id;
  for(let offset=0;;offset+=500){
   const q=new URLSearchParams({select:'collection,record_id,payload,updated_at',user_id:'eq.'+who,order:'collection.asc,record_id.asc',limit:'500',offset:String(offset)});
   const rows=await api(q.toString());
@@ -70,7 +70,7 @@ async function load(){
  }
  if(session?.user.id!==who)return;
  const validated=validate(next),changed=JSON.stringify(validated)!==JSON.stringify(data)||lastRenderDate!==today();
- data=validated;versions=map;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+new Date().toLocaleTimeString());
+ data=validated;versions=map;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+overviewClock().time+' · China time');
 }
 async function run(fn,{quiet=false}={}){
  if(busy||!session)return;busy=true;$('#syncNow').disabled=true;$('#logout').disabled=true;
@@ -227,6 +227,26 @@ document.querySelectorAll('.home-link').forEach(link=>link.addEventListener('cli
  render();window.scrollTo(0,0);
 }));
 window.addEventListener('hashchange',()=>{if(session){setDrawer(false);render();}});
+// Read-only background synchronization; do not interrupt an active editor/import.
+function autoSyncAllowed(){
+ return !!session&&!busy&&!importPending&&!document.hidden&&!$('#editor').open&&!document.body.classList.contains('drawer-open')&&!document.body.classList.contains('signed-out')&&!document.documentElement.classList.contains('restoring-session')&&!$('#view').contains(document.activeElement)&&!$('#nav').contains(document.activeElement);
+}
+function refreshAcademicClock(){
+ if(!autoSyncAllowed())return;
+ const clock=overviewClock(),key=clock.d+'T'+clock.time;
+ if(key===lastClockMinute)return;
+ lastClockMinute=key;
+ if(page==='dashboard'||page==='calendar'||lastRenderDate!==clock.d)render();
+}
+function autoSync(){
+ if(!autoSyncAllowed()||Date.now()-lastSyncAttempt<30000)return;
+ run(load,{quiet:true});
+}
+function refreshWorkspace(){refreshAcademicClock();autoSync();}
+setInterval(refreshWorkspace,15000);
+window.addEventListener('focus',refreshWorkspace);
+document.addEventListener('visibilitychange',refreshWorkspace);
+window.addEventListener('online',()=>{lastSyncAttempt=0;refreshWorkspace();});
 window.addEventListener('storage',e=>{if(e.key===THEME_KEY||e.key===null){data.theme=readTheme();applyTheme(data.theme);}if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
 async function restore(){
  if(!canRemember||busy)return;
