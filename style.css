@@ -419,3 +419,10 @@ html.theme-dark,body.dark{--status-complete:#82c9a8;--status-pending:#d8b67d;--s
 .metric-note{display:block;font-size:11px;line-height:1.4;color:var(--muted);margin-top:4px}
 .exam-row-actions>.record-status,.research-record-head>.record-status,.assessment-heading>.record-status,.overview-exam-status>.record-status{font-size:12px;text-align:right;max-width:100%}
 .degree-course-context .record-status{font-size:11px}
+
+/* Quiet sidebar sign-out; preserve keyboard focus and mobile touch targets. */
+#sidebar .side-logout{width:auto;align-self:flex-start;gap:7px;min-height:34px;padding:6px 9px;border:1px solid transparent;background:transparent;color:var(--sideink);font-size:12px;font-weight:550;border-radius:7px}
+#sidebar .side-logout svg{width:15px;height:15px;flex-shrink:0}
+#sidebar .side-logout:hover:not(:disabled){background:#ffffff0b;border-color:transparent;color:#fff}
+#sidebar .side-logout:focus-visible{outline:2px solid #8ba5ff;outline-offset:2px}
+@media(max-width:960px),(pointer:coarse){#sidebar .side-logout{min-height:44px;padding:9px 12px}}
