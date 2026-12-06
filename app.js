@@ -121,12 +121,13 @@ function overviewUpcomingClasses(clock){
 }
 function overviewAgenda(clock,exams){
  const classes=overviewUpcomingClasses(clock);
- const tasks=data.tasks.filter(t=>t.status!=='Completed'&&validDate(t.date)).map(t=>({name:t.name,date:t.date,kind:'assignment',time:'',source:'tasks'}));
- const projects=data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)&&validDate(c.assessmentDate)).map(c=>({name:c.assessmentTitle||c.name,date:c.assessmentDate,kind:'assignment',time:'',source:'tasks'}));
+ const tasks=data.tasks.filter(t=>t.status!=='Completed'&&validDate(t.date)).map(t=>({name:t.name,course:t.course||'',date:t.date,kind:'assignment',time:'',source:'tasks'}));
+ const projects=data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)&&validDate(c.assessmentDate)).map(c=>({name:c.assessmentTitle||c.name,course:c.name,date:c.assessmentDate,kind:'assignment',time:'',source:'tasks'}));
  const milestones=data.research.filter(r=>['Milestone','Publication','Thesis'].includes(researchKind(r))&&r.progress!==100&&validDate(r.date)).map(r=>({name:r.name,date:r.date,kind:'research',time:'',source:'research'}));
  const events=data.calendar.filter(e=>e.type!=='Exam'&&validDate(e.date)&&e.date>=clock.d).map(e=>({name:e.name,date:e.date,time:e.time,kind:e.type==='Deadline'?'deadline':e.type==='Meeting'?'meeting':e.type==='Class'?'class':'event',source:'calendar'}));
  const rows=[...classes,...exams.map(e=>({...e,kind:'exam'})),...tasks,...projects,...milestones,...events];
- const unique=rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date&&(s.time||'')===(r.time||''))===i);
+ const normalize=v=>String(v||'').trim().toLowerCase();
+ const unique=rows.filter((r,i)=>rows.findIndex(s=>normalize(s.name)===normalize(r.name)&&s.date===r.date&&(s.time||'')===(r.time||'')&&((r.kind!=='assignment'&&s.kind!=='assignment')||(r.kind===s.kind&&normalize(s.course)===normalize(r.course))))===i);
  return unique.sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
 }
 function overviewRoutine(clock,b){
@@ -163,7 +164,7 @@ function overviewOtherSchedule(clock,exams){
  const labels={class:'Class',assignment:'Assignment deadline',research:'Research milestone',deadline:'Deadline',meeting:'Meeting',event:'Event'};
  const body=rows.slice(0,5).map(r=>{
  const days=overviewDays(clock.d,r.date),timing=days<0?'Overdue':days===0?'Today':days===1?'Tomorrow':days+' days';
- return '<a class="overview-agenda-row" href="#'+(r.source||'calendar')+'"><div class="overview-date '+(days<0?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div><span class="overview-agenda-timing'+(days<0?' overdue':'')+'">'+esc(timing)+'</span></a>';
+ return '<a class="overview-agenda-row" href="#'+(r.source||'calendar')+'"><div class="overview-date '+(days<0?'overview-date-warm':'')+'"><strong>'+Number(r.date.slice(8))+'</strong><small>'+esc(dateLabel(r.date,{month:'short',year:'numeric'}))+'</small></div><div class="overview-agenda-info"><span class="overview-agenda-kind">'+esc(labels[r.kind]||'Event')+'</span><strong>'+esc(r.name)+'</strong>'+(r.course&&r.course.trim().toLowerCase()!==r.name.trim().toLowerCase()?'<small class="overview-agenda-course">'+esc(r.course)+'</small>':'')+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div><span class="overview-agenda-timing'+(days<0?' overdue':'')+'">'+esc(timing)+'</span></a>';
  }).join('');
  return overviewPanel('Other deadlines & events',body,'','','overview-agenda');
 }
