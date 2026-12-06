@@ -11,7 +11,7 @@ function persist(r){localStorage.setItem(REMEMBER_KEY,JSON.stringify(r));}
 function forget(id){if(canRemember&&(!id||saved()?.id===id))localStorage.removeItem(REMEMBER_KEY);}
 const authLock=fn=>canRemember?navigator.locks.request(LOCK_NAME,fn):fn();
 let session=null, expires=0, versions=new Map(), busy=false, refreshPromise=null;
-let importPending=false,lastSyncAttempt=0,lastClockMinute='';
+let importPending=false,lastSyncAttempt=0,lastClockMinute='',syncFailures=0;
 const collections=Object.keys(schemas);
 const status=m=>{const el=$('#notice');el.textContent=m;el.classList.toggle('notice-synced',m.startsWith('Synced '));};
 const fail=e=>toast(e.message||'Cloud operation failed');
@@ -56,7 +56,7 @@ $('#legacyExport').onclick=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)
 function lock(){
  session=null;rememberedId=null;expires=0;versions.clear();data=blank();data.theme=readTheme();editing=null;routineMode='week';routineDate=null;analyticsMetric='gpa';
  if($('#editor').open)$('#editor').close();
- $('#view').replaceChildren();$('#loginPassword').value='';
+ $('#view').replaceChildren();$('#nav').replaceChildren();renderedPage='';renderedMarkup=null;lastClockMinute='';lastSyncAttempt=0;syncFailures=0;$('#loginPassword').value='';
  applyTheme(data.theme);document.body.classList.add('signed-out');setDrawer(false);
 }
 async function load(){
@@ -69,13 +69,15 @@ async function load(){
   if(rows.length<500)break;if(offset>=25000)throw Error('Workspace exceeds preview capacity');
  }
  if(session?.user.id!==who)return;
+ // Theme can change in another tab during a network request.
+ next.theme=data.theme;
  const validated=validate(next),changed=JSON.stringify(validated)!==JSON.stringify(data)||lastRenderDate!==today();
- data=validated;versions=map;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+overviewClock().time+' · China time');
+ data=validated;versions=map;syncFailures=0;if(changed||document.body.classList.contains('signed-out')||!$('#view').hasChildNodes())render();status('Synced '+overviewClock().time+' · China time');
 }
 async function run(fn,{quiet=false}={}){
  if(busy||!session)return;busy=true;$('#syncNow').disabled=true;$('#logout').disabled=true;
  try{await fn();}
- catch(e){if(e.status===401||e.status===403){const id=rememberedId;if(id)try{await authLock(()=>forget(id));}catch{}lock();$('#authMessage').textContent='Session or database access denied. Sign in again or verify permissions.';}else{status('Sync unavailable — retry when connected');if(!quiet)fail(e);}}
+ catch(e){if(quiet)syncFailures=Math.min(syncFailures+1,4);if(e.status===401||e.status===403){const id=rememberedId;if(id)try{await authLock(()=>forget(id));}catch{}lock();$('#authMessage').textContent='Session or database access denied. Sign in again or verify permissions.';}else{status('Sync unavailable — retry when connected');if(!quiet)fail(e);}}
  finally{busy=false;$('#syncNow').disabled=false;$('#logout').disabled=false;}
 }
 $('#loginForm').onsubmit=async e=>{
@@ -239,14 +241,14 @@ function refreshAcademicClock(){
  if(page==='dashboard'||page==='calendar'||lastRenderDate!==clock.d)render();
 }
 function autoSync(){
- if(!autoSyncAllowed()||Date.now()-lastSyncAttempt<30000)return;
+ if(!autoSyncAllowed()||Date.now()-lastSyncAttempt<30000*2**syncFailures)return;
  run(load,{quiet:true});
 }
 function refreshWorkspace(){refreshAcademicClock();autoSync();}
 setInterval(refreshWorkspace,15000);
 window.addEventListener('focus',refreshWorkspace);
 document.addEventListener('visibilitychange',refreshWorkspace);
-window.addEventListener('online',()=>{lastSyncAttempt=0;refreshWorkspace();});
+window.addEventListener('online',()=>{lastSyncAttempt=0;syncFailures=0;refreshWorkspace();});
 window.addEventListener('storage',e=>{if(e.key===THEME_KEY||e.key===null){data.theme=readTheme();applyTheme(data.theme);}if(e.key===REMEMBER_KEY||e.key===null){if(rememberedId&&saved()?.id!==rememberedId){lock();$('#authMessage').textContent='Signed out in another tab.';}}});
 async function restore(){
  if(!canRemember||busy)return;

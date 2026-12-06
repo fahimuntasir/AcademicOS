@@ -23,22 +23,6 @@ function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='bl
 const academicDate=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).reduce((o,p)=>(o[p.type]=p.value,o),{});const today=(d=new Date())=>{const p=academicDate(d);return p.year+'-'+p.month+'-'+p.day;};const academicDay=(d=new Date())=>days[(new Date(today(d)+'T00:00:00Z').getUTCDay()+6)%7];const teachingWeek=(r,d=today())=>r.termStart?Math.floor((Date.parse(d+'T00:00:00Z')-Date.parse(r.termStart+'T00:00:00Z'))/604800000)+1:null;const activeClass=(r,d=today())=>{const w=teachingWeek(r,d);return w===null||w>=r.weekFrom&&w<=r.weekTo;};
 const empty=m=>`<div class="empty">${esc(m)}</div>`, panel=(title,body,link='')=>`<div class="panel"><div class="panelhead"><h2>${esc(title)}</h2>${link}</div>${body}</div>`, navlink=(p,label)=>`<a href="#${p}" class="muted">${esc(label)} →</a>`;
 function controls(k,r){return `<button class="secondary" data-edit="${k}" data-id="${esc(r.id)}">Edit</button><button class="secondary danger" data-delete="${k}" data-id="${esc(r.id)}">Delete</button>`;}
-function stats(){const pg=data.courses.filter(c=>c.degree==='Postgraduate');return [['▤','Postgraduate courses',pg.length],['◎','Final assessments finished',pg.filter(finished).length+'/'+pg.length],['✓','Open assignments',data.tasks.filter(t=>t.status!=='Completed').length+data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)).length],['◇','Research progress',data.research.length?Math.round(data.research.reduce((s,r)=>s+r.progress,0)/data.research.length)+'%':'—']].map(([i,l,v])=>`<div class="stat"><div class="symbol">${i}</div><p>${l}</p><strong>${v}</strong></div>`).join('');}
-function scorebars(){return data.courses.filter(c=>c.degree==='Postgraduate'&&c.score!=='').map(c=>`<div class="score"><div class="scoreline"><span>${esc(c.name)}</span><strong>${c.score}%</strong></div><div class="bar"><i style="width:${c.score}%"></i></div></div>`).join('')||empty('Add a course score to see your performance.');}
-function item(title,sub,tag){return `<div class="item"><div><h3>${esc(title)}</h3><p class="muted">${esc(sub)}</p></div><span class="tag">${esc(tag)}</span></div>`;}
-function nextRoutineDate(d){
- const dates=new Set();
- for(const r of data.routine){
-  let first=datePlus(d,1);
-  if(r.termStart){const start=datePlus(r.termStart,(r.weekFrom-1)*7);if(start>first)first=start;}
-  let candidate=datePlus(first,(days.indexOf(r.day)-weekdayIndex(first)+7)%7);
-  for(let i=0;i<=data.courses.length&&activeClass(r,candidate);i++,candidate=datePlus(candidate,7)){
-   if(classesOn(candidate).some(s=>!s.exam||!s.finished)){dates.add(candidate);break;}
-  }
- }
- for(const c of data.courses)if(isWritten(c)&&!finished(c)&&c.assessmentDate>d)dates.add(c.assessmentDate);
- return [...dates].sort().find(x=>classesOn(x).some(r=>!r.exam||!r.finished))||null;
-}
 function overviewClock(now=new Date()){
  const d=today(now),time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  return {d,time,now,greeting:Number(time.slice(0,2))<12?'Good morning':Number(time.slice(0,2))<18?'Good afternoon':'Good evening'};
@@ -78,10 +62,6 @@ function examPhase(r,clock){
 }
 function overviewExams(clock){
  return examRecords().filter(r=>['upcoming','live','started'].includes(examPhase(r,clock))).map(r=>({...r,time:r.start,linked:!!r.course}));
-}
-function overviewTasks(){
- const rows=[...data.tasks.filter(t=>t.status!=='Completed').map(t=>({name:t.name,date:t.date})),...data.courses.filter(c=>isProjectAssessment(c)&&!finished(c)).map(c=>({name:c.assessmentTitle||c.name,date:c.assessmentDate})),...data.calendar.filter(e=>e.type==='Deadline').map(e=>({name:e.name,date:e.date}))];
- return rows.filter((r,i)=>rows.findIndex(s=>s.name.trim().toLowerCase()===r.name.trim().toLowerCase()&&s.date===r.date)===i).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
 }
 function overviewAcademicPeriod(d,b,term='',start='',level='Postgraduate'){
  const knownTerm=term||'',sameCalendar=!!b&&(!start||start===b.start)&&level==='Postgraduate'&&(!knownTerm||!b.term||knownTerm===b.term);
@@ -219,12 +199,6 @@ function examScheduleCard(r,clock=overviewClock()){
 function assessmentCard(c){
  return `<article class="assessment-card"><div class="assessment-heading"><div><h3>${esc(c.assessmentTitle||c.name)}</h3><p class="muted">${esc(c.name)} · ${esc(c.assessmentMethod||'Method not set')}${c.semester?' · '+esc(c.semester):''}</p></div><span class="tag ${finished(c)?'assessment-done':''}">${esc(assessmentState(c))}</span></div><p class="muted">Assessment date: ${esc(c.assessmentDate||'Not set')}${examTime(c)?' · '+esc(examTime(c)):''}${c.assessmentRoom?' · '+esc(c.assessmentRoom):''} · ${esc(resultLabel(c))}${c.score!==''?' · '+esc(c.score)+'/100':''}</p>${c.assessmentNotes?'<p class="muted">'+esc(c.assessmentNotes)+'</p>':''}<div class="assessment-actions">${c.assessmentLink?'<a class="muted" href="'+esc(c.assessmentLink)+'" target="_blank" rel="noopener noreferrer">GitHub project ↗</a>':''}<button type="button" class="secondary" data-edit="courses" data-id="${esc(c.id)}">Edit course assessment</button></div></article>`;
 }
-function coursesView(rows=data.courses){
- const  completed=rows.filter(finished).length,pending=rows.filter(c=>finished(c)&&c.score==='').length;
- const summary=`<div class="stats"><div class="stat"><p>Courses</p><strong>${rows.length}</strong></div><div class="stat"><p>Final assessments finished</p><strong>${completed}</strong></div><div class="stat"><p>Results pending</p><strong>${pending}</strong></div><div class="stat"><p>Scores recorded</p><strong>${rows.filter(c=>c.score!=='').length}</strong></div></div>`;
- const body=rows.length?`<div class="tablewrap"><table><thead><tr><th>Course</th><th>Instructor</th><th>Credits</th><th>Assessment</th><th>Result</th><th>Actions</th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong><br><small class="muted">${esc([c.code,c.semester].filter(Boolean).join(' · '))}</small></td><td>${esc(c.teacher||'—')}</td><td>${esc(c.credits)}</td><td>${esc(c.assessmentMethod||'Not set')}<br><small class="muted">${esc(assessmentState(c))}</small></td><td>${c.score===''?esc(resultLabel(c)):esc(c.score)+'/100'}</td><td>${controls('courses',c)}</td></tr>`).join('')}</tbody></table></div>`:empty('Add a course to track its final assessment and score.');
- return summary+panel('Courses & results',body)+panel('Final assessment details',rows.filter(c=>c.assessmentMethod||c.assessmentTitle).map(assessmentCard).join('')||empty('Set an assessment method in a course record to link it to Assignments or Exams.'));
-}
 
 function metric(label,value){return '<div class="stat"><p>'+esc(label)+'</p><strong>'+esc(value)+'</strong></div>';}
 const num=(n,d=2)=>n===null||n===undefined?'—':Number(n).toFixed(d);
@@ -349,9 +323,6 @@ function classesOn(d){
  return [...remaining,...exams].sort((a,b)=>(a.start||'99:99').localeCompare(b.start||'99:99'));
 }
 function slotTime(r){return [r.start,r.end].filter(Boolean).join('–')||'Time not set';}
-function upcomingEvents(d=today()){
- return [...data.calendar.filter(e=>e.type!=='Exam'),...examRecords().filter(r=>!r.done&&r.date).map(r=>({name:r.name,date:r.date,time:r.time,type:'Exam'}))].filter(r=>r.date>=d).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
-}
 function weekDates(d){return Array.from({length:7},(_,i)=>datePlus(monday(d),i));}
 function scheduledCount(dates){return dates.reduce((n,d)=>n+classesOn(d).length,0);}
 function semesterDateRows(bounds){return Array.from({length:bounds.weeks},(_,i)=>{const start=datePlus(bounds.start,i*7),dates=weekDates(start);return {week:i+1,start,end:dates[6],count:scheduledCount(dates),exams:dates.reduce((n,d)=>n+examsOn(d).length,0)};});}
@@ -400,7 +371,61 @@ function awardView(){
 }
 function courseRecovery(){const rows=data.courses.filter(c=>!c.degree);return rows.length?panel('Courses requiring a degree', '<p class="muted">Assign each existing course to Postgraduate or Undergraduate. Your records have been preserved.</p><div class="tablewrap"><table><thead><tr><th>Course</th><th>Credits</th><th>Action</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.credits)+'</td><td><button class="secondary" data-edit="courses" data-id="'+esc(r.id)+'">Assign degree</button></td></tr>').join('')+'</tbody></table></div>'):'';}
 function settings(){return courseRecovery()+panel('Workspace settings',`<div class="settingsrow"><div><h3>Export backup</h3><p class="muted">Download your cloud records as JSON. The file is not encrypted.</p></div><button class="secondary" data-action="export">Export JSON</button></div><div class="settingsrow"><div><h3>Import backup</h3><p class="muted">Merge a backup without replacing existing IDs, or apply an explicitly confirmed record-update file.</p></div><button class="secondary" data-action="import">Import JSON</button></div><div class="settingsrow"><div><h3>Sample records</h3><p class="muted">Add fictional sample records without replacing existing records.</p></div><button class="secondary" data-action="demo">Load sample data</button></div><div class="settingsrow"><div><h3>Clear records</h3><p class="muted">Delete all currently loaded cloud records, including on your other devices.</p></div><button class="secondary danger" data-action="clear">Clear all</button></div><div class="settingsrow"><div><h3>Privacy and synchronization</h3><p class="muted">Cloud records require sign-in. Remember me is optional on the official Cloudflare address; it stores a rotating refresh token in browser storage for up to 30 days. Access tokens and records remain in memory. Use only on trusted devices.</p></div></div>`);}
-function render(){lastRenderDate=today();const previousPage=page,view=$('#view'),nav=$('#nav'),scrollTop=nav.scrollTop,scrollLeft=nav.scrollLeft,templatesOpen=view.querySelector('[data-routine-templates]')?.open;const related=new Set([...view.querySelectorAll('details[data-exam-related][open]')].map(d=>d.dataset.examRelated));const previous=new Map([...view.querySelectorAll('details[data-semester]')].map(d=>[d.dataset.semester,d.open]));const semesterScrolls=new Map([...view.querySelectorAll('details[data-semester]')].map(d=>[d.dataset.semester,d.querySelector('.tablewrap')?.scrollLeft||0]));page=location.hash.slice(1);if(page==='analytics')page='postgraduate';if(!pages.some(p=>p[0]===page))page='dashboard';applyTheme(data.theme);$('#nav').innerHTML=sidebarNavigation(page);$('#heading').textContent=pages.find(p=>p[0]===page)[2];$('#add').hidden=['settings','dashboard'].includes(page);$('#add').innerHTML=workspaceIcon('plus')+'<span class="action-label">Add '+esc(singular[page]||'course')+'</span>';$('#add').setAttribute('aria-label','Add '+(singular[page]||'course'));$('#view').innerHTML=page==='dashboard'?dashboard():page==='routine'?routine():page==='settings'?settings():page==='profile'?profileView():page==='undergraduate'?degreeView('Undergraduate'):page==='postgraduate'?degreeView('Postgraduate'):page==='research'?researchView():page==='awards'?awardView():page==='tasks'?table(page)+linkedAssessments('assignment'):page==='calendar'?examSchedule():table(page);if(page===previousPage&&page==='calendar')for(const d of view.querySelectorAll('details[data-exam-related]'))d.open=related.has(d.dataset.examRelated);nav.scrollTop=scrollTop;nav.scrollLeft=scrollLeft;if(page!==previousPage)window.scrollTo(0,0);if(page===previousPage&&page==='routine'&&templatesOpen)view.querySelector('[data-routine-templates]').open=true;if(page===previousPage&&['undergraduate','postgraduate'].includes(page)){restoreSemesterState(view,previous);for(const d of view.querySelectorAll('details[data-semester]')){const t=d.querySelector('.tablewrap');if(t&&semesterScrolls.has(d.dataset.semester))t.scrollLeft=semesterScrolls.get(d.dataset.semester);}}}
+// Render only changed regions. Keep native disclosure and table scroll state.
+let renderedPage='',renderedMarkup=null;
+function viewMarkup(route){
+ switch(route){
+  case 'dashboard':return dashboard();
+  case 'routine':return routine();
+  case 'settings':return settings();
+  case 'profile':return profileView();
+  case 'undergraduate':return degreeView('Undergraduate');
+  case 'postgraduate':return degreeView('Postgraduate');
+  case 'research':return researchView();
+  case 'awards':return awardView();
+  case 'tasks':return table('tasks')+linkedAssessments('assignment');
+  case 'calendar':return examSchedule();
+  default:return table(route);
+ }
+}
+function render(){
+ lastRenderDate=today();
+ const previousPage=page,view=$('#view'),nav=$('#nav');
+ let route=location.hash.slice(1);
+ if(route==='analytics')route='postgraduate';
+ if(!pages.some(p=>p[0]===route))route='dashboard';
+ page=route;
+ applyTheme(data.theme);
+ if(renderedPage!==page||!nav.hasChildNodes()){
+  const scrollTop=nav.scrollTop,scrollLeft=nav.scrollLeft;
+  nav.innerHTML=sidebarNavigation(page);
+  $('#heading').textContent=pages.find(p=>p[0]===page)[2];
+  const add=$('#add'),label='Add '+(singular[page]||'course');
+  add.hidden=['settings','dashboard'].includes(page);
+  add.innerHTML=workspaceIcon('plus')+'<span class="action-label">'+esc(label)+'</span>';
+  add.setAttribute('aria-label',label);
+  nav.scrollTop=scrollTop;nav.scrollLeft=scrollLeft;
+ }
+ const markup=viewMarkup(page);
+ const samePage=renderedPage===page;
+ if(!samePage||renderedMarkup!==markup||!view.hasChildNodes()){
+  const templatesOpen=samePage&&view.querySelector('[data-routine-templates]')?.open;
+  const related=new Set(samePage?[...view.querySelectorAll('details[data-exam-related][open]')].map(d=>d.dataset.examRelated):[]);
+  const previous=new Map(samePage?[...view.querySelectorAll('details[data-semester]')].map(d=>[d.dataset.semester,d.open]):[]);
+  const semesterScrolls=new Map(samePage?[...view.querySelectorAll('details[data-semester]')].map(d=>[d.dataset.semester,d.querySelector('.tablewrap')?.scrollLeft||0]):[]);
+  view.innerHTML=markup;
+  renderedMarkup=markup;
+  if(samePage&&page==='calendar')for(const d of view.querySelectorAll('details[data-exam-related]'))d.open=related.has(d.dataset.examRelated);
+  if(samePage&&page==='routine'&&templatesOpen){const t=view.querySelector('[data-routine-templates]');if(t)t.open=true;}
+  if(samePage&&['undergraduate','postgraduate'].includes(page)){
+   restoreSemesterState(view,previous);
+   for(const d of view.querySelectorAll('details[data-semester]')){const t=d.querySelector('.tablewrap');if(t&&semesterScrolls.has(d.dataset.semester))t.scrollLeft=semesterScrolls.get(d.dataset.semester);}
+  }
+ }
+ renderedPage=page;
+ if(page!==previousPage)window.scrollTo(0,0);
+}
+
 function openEditor(k,id){const r=id?data[k].find(x=>x.id===id):k==='courses'||k==='degrees'?{[k==='courses'?'degree':'level']:page==='undergraduate'?'Undergraduate':page==='postgraduate'?'Postgraduate':''}:{};if(!r)return;editing={k,id,version:id?versions.get(k+'|'+id):null};$('#formTitle').textContent=(id?'Edit ':'Add ')+singular[k];$('#fields').innerHTML=schemas[k].map(([key,label,type,required=true,min,max])=>{if(k==='courses'&&key==='degree')required=true;return `<label for="f-${key}">${esc(label)}${required?' *':''}</label>${type==='select'?`<select id="f-${key}" name="${key}" ${required?'required':''}>${!required?'<option value="">Not set</option>':k==='courses'&&key==='degree'?'<option value="" disabled '+(!r[key]?'selected':'')+'>Select degree</option>':''}${min.map(v=>`<option ${r[key]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`:`<input id="f-${key}" name="${key}" type="${type}" value="${esc(r[key]??'')}" ${required?'required':''} ${type==='number'?`min="${min}" max="${max}" step="any"`:'maxlength="1000"'}>`}`;}).join('');$('#editor').showModal();}
 function uid(){return globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Math.random().toString(36).slice(2);}
 function demo(){let d=blank();d.theme=data.theme;d.courses=[{name:'Wireless Communication',code:'DEMO101',teacher:'Example instructor',credits:3,score:92},{name:'Research Methods',code:'DEMO102',teacher:'',credits:2,score:86},{name:'Chinese Language',code:'DEMO103',teacher:'',credits:2,score:''}].map(r=>({...r,id:uid(),degree:'Postgraduate'}));d.routine=[{name:'Wireless Communication',day:'Monday',start:'09:00',end:'10:30',room:'Example classroom'},{name:'Research Methods',day:'Wednesday',start:'14:00',end:'15:30',room:'Example classroom'}].map(r=>({...r,id:uid()}));d.calendar=[{id:uid(),name:'Example supervisor meeting',date:today(),time:'14:00',type:'Meeting'}];d.tasks=[{id:uid(),name:'Example literature review',course:'Research Methods',date:today(),status:'In progress'}];d.research=[{id:uid(),name:'Literature review',date:'',progress:35,notes:'Example milestone'}];return d;}
