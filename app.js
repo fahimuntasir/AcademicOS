@@ -89,13 +89,25 @@ function overviewResearch(r,degree){
 }
 function overviewCoursework(clock,degree,b,pg){
  const current=pg.filter(c=>!degree?.currentTerm||c.term===degree.currentTerm||c.term===''),pending=pg.filter(c=>finished(c)&&c.score===''),unfinished=current.filter(c=>!finished(c));
- // Do not declare the degree's required coursework complete based on semester number.
- if(!unfinished.length&&!pending.length)return '';
- const compact=!unfinished.length,metrics=compact?[['Results pending',pending.length]]:[['Courses',current.length],['Finals finished',current.filter(finished).length+' / '+current.length],['Results pending',pending.length]];
+ const official=degree?.officialCredits,required=degree?.requiredCredits;
+ const known=v=>typeof v==='number'&&Number.isFinite(v);
+ const creditSummary=!!degree&&(known(official)||known(required));
+ // Keep degree credits visible after current assessments finish. Never infer earned credits from exams.
+ if(!unfinished.length&&!pending.length&&!creditSummary)return '';
+ const compact=!unfinished.length;
+ const registered=current.reduce((sum,c)=>sum+c.credits,0);
+ const creditNumber=v=>Number(v.toFixed(4)).toString();
+ const metrics=compact?(pending.length?[['Results pending',pending.length]]:[]):[
+  ['Registered courses',current.length],['Registered credits',creditNumber(registered)],['Final assessments finished',current.filter(finished).length+' / '+current.length],['Results pending',pending.length]
+ ];
+ const termNote=!compact&&(!degree?.currentTerm||current.some(c=>c.term===''))?'<p class="muted overview-credit-note">'+(!degree?.currentTerm?'Semester not set; totals cover recorded postgraduate courses.':'Totals include courses without an assigned semester.')+'</p>':'';
+ const scope=!compact&&degree?.currentTerm?'<p class="overview-credit-scope">Semester '+esc(degree.currentTerm)+'</p>':'';
+ const credits=degree?'<div class="overview-degree-credits"><div><span>Official completed credits (degree)</span><strong>'+esc(known(official)?creditNumber(official):'Not recorded')+'</strong></div>'+(known(required)?'<div><span>Required credits (degree)</span><strong>'+esc(creditNumber(required))+'</strong></div>':'')+'</div>':'';
  let calendar='';
  if(!compact&&b){const end=datePlus(b.start,b.weeks*7-1),week=teachingWeek({termStart:b.start},clock.d);if(week>=1&&week<=b.weeks){const pct=Math.max(0,Math.min(100,overviewDays(b.start,clock.d)/(b.weeks*7)*100));calendar='<div class="overview-course-calendar"><div><span class="muted">'+(b.official?'Semester progress':'Teaching schedule progress')+'</span><strong>Week '+week+' / '+b.weeks+'</strong></div><div class="bar" role="progressbar" aria-label="Calendar progress" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><div class="overview-calendar-end"><span class="muted">'+(b.official?'Semester ends':'Teaching span ends')+' '+esc(dateLabel(end))+'</span></div></div>';}}
- const pendingText=compact?'<p class="muted overview-results-note">'+esc(pending.map(c=>c.name).join(' · '))+'</p>':'';
- return overviewPanel(compact?'Awaiting results':'Current coursework','<div class="overview-course-metrics">'+metrics.map(([k,v])=>'<div><strong>'+esc(v)+'</strong><span>'+esc(k)+'</span></div>').join('')+'</div>'+pendingText+calendar,'postgraduate','Course records','overview-coursework');
+ const pendingText=compact&&pending.length?'<p class="muted overview-results-note">'+esc(pending.map(c=>c.name).join(' · '))+'</p>':'';
+ const tiles=metrics.length?'<div class="overview-course-metrics">'+metrics.map(([k,v])=>'<div><strong>'+esc(v)+'</strong><span>'+esc(k)+'</span></div>').join('')+'</div>':'';
+ return overviewPanel(compact?(pending.length?'Awaiting results':'Degree credit summary'):'Current coursework',scope+tiles+termNote+pendingText+credits+calendar,'postgraduate','Course records','overview-coursework'+(compact?' compact-coursework':''));
 }
 function overviewUpcomingClasses(clock){
  const upcoming=d=>classesOn(d).filter(r=>!r.exam&&(d!==clock.d||!r.end||r.end>clock.time));
