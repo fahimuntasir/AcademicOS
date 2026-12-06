@@ -1,6 +1,6 @@
-# AcademicOS release readiness — v0.9.0
+# AcademicOS v1.0.0 — release acceptance and follow-up checks
 
-This is a release candidate, not a security certification or a confirmed production release. Do not tag v1.0.0 until the applicable live checks have passed. Use synthetic records or a separate authorized test account; do not clear or overwrite the owner's workspace.
+Initial stable personal-use release approved on the basis of the passing candidate tests and owner-reported acceptance. Not an independent security certification. Extended live checks below remain open unless specifically evidenced. Use synthetic records or a separate authorized test account; do not clear or overwrite the owner's workspace.
 
 ## Automated source checks
 
@@ -36,10 +36,15 @@ node workspace.test.js
 The source checks do not verify the production database, real-device layout, or deployed HTTP response. Installation depends on browser support. AcademicOS requires network access; no offline writes or private-record service worker cache.
 
 ## Additional automated verification
-- [ ] Confirm the Release checks workflow passes the synthetic Chromium browser smoke test. This is separate from physical-device and production checks.
+- [x] Release checks workflow 47630678659 passed all source suites and the complete synthetic Chromium smoke test (commit d2855e0), including ten viewport combinations, navigation, theme and sign-out. This is separate from physical-device and production checks.
 
 ## Acceptance update — 2026-12-06
 - Owner reports completing the in-chat acceptance checklist (phone/computer, version, navigation/themes, sign-in/Remember me/sign-out, cross-device sync, backup and photo exposure decision). These are owner-reported, not independently witnessed; the full live checklist remains subject to verification where not covered by that report.
 - GitHub run 47620301578 passed all five source-test suites, but Playwright installation failed on ubuntu-26.04 before any browser checks ran. Pin the CI runner to ubuntu-24.04; require the complete browser suite to pass before release.
 
 - GitHub run 47630525829 installed Chromium successfully and passed all ten viewport overflow/navigation checks. The final sign-out polling assertion failed because Playwright waitForFunction used eval blocked by CSP. The test now polls via direct browser evaluation without changing CSP, preserving the same assertion. Full rerun remains required.
+
+## v1.0.0 promotion — 2026-12-06
+- Owner confirmed the acceptance checklist and the passing workflow. Ten supplied desktop screenshots show the live v0.9.0 workspace. No additional application logic changed for the version promotion.
+- [ ] Verify the version-only commit's CI and Cloudflare deployment; confirm v1.0.0 appears at the official URL.
+- Remaining extended live checks above are not silently marked passed. The owner-reported acceptance and synthetic browser tests do not constitute independent verification of Supabase policies or all physical browsers. Public photograph exposure remains documented.
