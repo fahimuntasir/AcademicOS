@@ -371,3 +371,6 @@ main,#view,.profile-page,.overview-page,.overview-secondary,.overview-column{min
 .research-type-list span{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;background:var(--bg);color:var(--muted);font-size:12px}
 .research-type-list svg{width:16px;height:16px}
 @media(max-width:650px){.research-workspace{gap:12px}.research-section-head{gap:9px}.research-section-head h2{font-size:17px}.research-record-head h3{font-size:15px}.research-record-actions button{min-height:44px}.research-record .record-grid{gap:12px}.research-section-head .muted{font-size:12px}}
+
+/* Unified AcademicOS identity and optional installation guidance. */
+.brandmark{overflow:hidden;background:#315ddc}.brandmark img{display:block;width:100%;height:100%;object-fit:contain}.install-guide{border-top:1px solid var(--line);padding-top:13px}.install-guide summary{cursor:pointer;font-weight:650;color:var(--accent);padding:7px 0;min-height:44px}.install-guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.install-guide-grid>div{background:var(--bg);border-radius:10px;padding:13px}.install-guide-grid h3{font-size:13px;margin-bottom:6px}.install-guide-grid p{font-size:13px;line-height:1.55;color:var(--muted)}@media(max-width:650px){.install-guide-grid{grid-template-columns:minmax(0,1fr)}}
